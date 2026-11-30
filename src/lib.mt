@@ -2,7 +2,7 @@
 //
 // One import gives you the whole framework:
 //
-//   import "ml/lib" as ml;
+//   import "bhalu/lib" as ml;
 //
 //   let X = ml.from_rows(rows, 3);
 //   let sc = StandardScaler();   // no `new` — see documentation/limitations.md

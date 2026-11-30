@@ -3,7 +3,7 @@
 Mirrors the approach used by `landlord`: every `public fn` in every module gets
 an exact re-export wrapper (same parameter names, types and defaults), so that
 
-    import "ml/lib" as ml;
+    import "bhalu/lib" as ml;
 
 exposes the whole framework while `import { Ridge } from "ml/regression";`
 still gives the class types.
@@ -177,7 +177,7 @@ def main() -> int:
     lines.append("//")
     lines.append("// One import gives you the whole framework:")
     lines.append("//")
-    lines.append('//   import "ml/lib" as ml;')
+    lines.append('//   import "bhalu/lib" as ml;')
     lines.append("//")
     lines.append("//   let X = ml.from_rows(rows, 3);")
     lines.append("//   let sc = StandardScaler();   // no `new` — see documentation/limitations.md")

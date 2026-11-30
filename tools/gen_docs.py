@@ -258,7 +258,7 @@ def main() -> int:
     w("it:")
     w("")
     w("```spid3r")
-    w('import "ml/lib" as ml;')
+    w('import "bhalu/lib" as ml;')
     w('import { Ridge, RandomForestRegressor } from "ml/regression";')
     w('import { StandardScaler } from "ml/preprocessing";')
     w("")

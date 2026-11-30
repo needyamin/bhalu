@@ -256,7 +256,7 @@
   <code>Pipeline</code> and <code>permutation_importance</code> work with a ridge regression,
   a random forest, a Gaussian mixture and an isolation forest without a single special case.</p>
 
-  <pre><code><span class="k">import</span> "ml/lib" <span class="k">as</span> ml;
+  <pre><code><span class="k">import</span> "bhalu/lib" <span class="k">as</span> ml;
 <span class="k">import</span> { Ridge } <span class="k">from</span> "ml/regression";
 <span class="k">import</span> { StandardScaler } <span class="k">from</span> "ml/preprocessing";
 
@@ -390,7 +390,7 @@ println(string(X.shape));          <span class="c">// [120, 2]</span></code></pr
   <h2>Quickstart <small>output is from a real run</small></h2>
 
   <h4>Regression</h4>
-  <pre><code><span class="k">import</span> "ml/lib" <span class="k">as</span> ml;
+  <pre><code><span class="k">import</span> "bhalu/lib" <span class="k">as</span> ml;
 <span class="k">import</span> { Ridge } <span class="k">from</span> "ml/regression";
 <span class="k">import</span> { StandardScaler } <span class="k">from</span> "ml/preprocessing";
 <span class="k">import</span> { train_test_split } <span class="k">from</span> "ml/model_selection";
@@ -4277,10 +4277,10 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
   <h2>Project layout</h2>
   <pre><code>bhalu/
 ├── README.md                 overview, install, catalogue
-├── spider.toml               package manifest (name = "ml", bin = src/cli.mt)
+├── spider.toml               package manifest (name = "bhalu", bin = src/cli.mt)
 ├── html/                     generated pages — open html/doc.html first
 │   ├── doc.html              this page
-│   ├── ml_plots.html         figure gallery from `ml plots`
+│   ├── ml_plots.html         figure gallery from `bhalu plots`
 │   └── plots_report.html     18 figures from examples/06_plots.mt
 ├── src/                      one module per concern — index in src/README.md
 │   ├── utils.mt              RandomState, arrays, distances, kernels, CV indices

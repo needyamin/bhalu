@@ -44,7 +44,7 @@ that forced particular design decisions.
                 ┌──────────────────────────────────────────────┐
    user code →  │  src/lib.mt        facade: 299 re-exports     │
                 ├──────────────────────────────────────────────┤
-                │  src/cli.mt        ml version|catalogue|...  │
+                │  src/cli.mt     bhalu version|catalogue|...  │
                 ├──────────────────────────────────────────────┤
    composition  │  pipeline  model_selection  explain  persist │
                 ├──────────────────────────────────────────────┤

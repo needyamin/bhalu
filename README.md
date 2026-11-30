@@ -3,7 +3,7 @@
 **A Scikit-learn-inspired machine learning framework for the Spid3r language** — 155 classes (128 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 326 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
 
 ```spid3r
-import "ml/lib" as ml;
+import "bhalu/lib" as ml;
 import { Ridge } from "ml/regression";
 import { StandardScaler } from "ml/preprocessing";
 
@@ -26,7 +26,7 @@ Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r in
 - [Pipelines and model selection](#pipelines-and-model-selection)
 - [Plotting](#plotting)
 - [Saving and loading](#saving-and-loading)
-- [The `ml` binary](#the-ml-binary)
+- [The `bhalu` binary](#the-bhalu-binary)
 - [Examples](#examples)
 - [Tests and benchmarks](#tests-and-benchmarks)
 - [Documentation](#documentation)
@@ -51,7 +51,7 @@ spid3r run examples/01_regression.mt
 spid3r run src/cli.mt selftest
 ```
 
-Imports inside the package use the `src/` prefix (`import "src/utils" as u;`); user code imports the package by name (`import "ml/lib" as ml;`, `import { Ridge } from "ml/regression";`).
+Imports inside the package use the `src/` prefix (`import "src/utils" as u;`); user code imports the package by name (`import "bhalu/lib" as ml;`, `import { Ridge } from "ml/regression";`).
 
 **Requires** Spid3r `>= 1.0.0`. Tested against Spid3r 1.5.4.
 
@@ -61,7 +61,7 @@ Imports inside the package use the `src/` prefix (`import "src/utils" as u;`); u
 
 ```spid3r
 import "landlord/lib" as ll;
-import "ml/lib" as ml;
+import "bhalu/lib" as ml;
 import { Ridge, RandomForestRegressor } from "ml/regression";
 import { StandardScaler } from "ml/preprocessing";
 import { train_test_split } from "ml/model_selection";
@@ -249,7 +249,7 @@ println(string(back.predict(Xte).data[0]));      // identical to the original
 
 Round-trips are bit-identical for every registered estimator, including a multi-step pipeline whose steps come back fitted. Search objects are not persistable — save `search.best_estimator_` instead, and `save_model` tells you so if you try.
 
-## The `ml` binary
+## The `bhalu` binary
 
 ```bash
 spid3r run src/cli.mt version      # version and build information
@@ -322,10 +322,10 @@ The committed output is [`benchmarks/results.md`](benchmarks/results.md). Read i
 ```
 bhalu/
 ├── README.md                 this file
-├── spider.toml               package manifest (name = "ml", bin = src/cli.mt)
+├── spider.toml               package manifest (name = "bhalu", bin = src/cli.mt)
 ├── html/                     generated pages — doc.html is the entry point
 │   ├── doc.html              single-file documentation page (generated)
-│   ├── ml_plots.html         figure gallery from `ml plots` (generated)
+│   ├── ml_plots.html         figure gallery from `bhalu plots` (generated)
 │   └── plots_report.html     18 figures from examples/06_plots.mt (generated)
 ├── src/                      one module per concern — index in src/README.md
 │   ├── utils.mt              RandomState, arrays, distances, kernels, CV indices
@@ -347,7 +347,7 @@ bhalu/
 │   ├── neural.mt             tokeniser, causal self-attention, transformer block, GPT
 │   ├── plot.mt               Canvas, scales, GG grammar, 21 figures, HTML report
 │   ├── lib.mt                public facade (generated)
-│   ├── cli.mt                the `ml` binary
+│   ├── cli.mt                the `bhalu` binary
 │   └── README.md             layer map, module index, conventions
 ├── tests/                    18 suites — index in tests/README.md
 ├── examples/                 6 runnable scripts — index in examples/README.md

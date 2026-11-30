@@ -11,7 +11,7 @@ module to reach the functions, and import the class by name to construct
 it:
 
 ```spid3r
-import "ml/lib" as ml;
+import "bhalu/lib" as ml;
 import { Ridge, RandomForestRegressor } from "ml/regression";
 import { StandardScaler } from "ml/preprocessing";
 

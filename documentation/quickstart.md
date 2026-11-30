@@ -297,7 +297,7 @@ anomaly screening: 12/125 hold-out rows flagged (contamination 0.05)
 ## 5. The protocol in one page
 
 ```spid3r
-import "ml/lib" as ml;                                  // 299 functions
+import "bhalu/lib" as ml;                                  // 299 functions
 import { Ridge } from "ml/regression";                  // classes by name
 import { StandardScaler } from "ml/preprocessing";
 import { Pipeline } from "ml/pipeline";
