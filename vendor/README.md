@@ -30,12 +30,48 @@ contributes estimators, validation and glue, not numerics. That split is why the
 - `vendor/landlord/tests.mt` is upstream's own suite, not ours. `tools/run_tests.py`
   runs `tests/test_*.mt` only, so it is never picked up by accident.
 
+## Staying current
+
+Vendoring is a **pin, not a subscription**. When landlord ships a fix or a feature,
+nothing here changes and nothing warns you — `ml` keeps running the release it was
+stamped against. That is the point (reproducible builds) and the cost (you are
+responsible for noticing).
+
+`vendor/landlord.manifest.json` records the upstream version and a SHA-256 of every
+vendored file, and `tools/vendor_check.py` compares reality against it:
+
+| command | answers |
+|---|---|
+| `python tools/vendor_check.py verify` | has anyone edited `vendor/`? (exit 1 if so) |
+| `python tools/vendor_check.py diff <checkout>` | what changed in a newer release? |
+| `python tools/vendor_check.py stamp <checkout>` | record the release after upgrading |
+
+`verify` is the one to run in CI and before a release: it is what turns "someone
+patched a vendored file eight months ago" from an invisible fork into a failing
+check. `diff` is the one to run when upstream announces a release — it lists changed
+files with `+added -removed` line counts and, with `--patch`, the actual hunks, so
+an upgrade is a reviewable diff rather than a blind copy-paste.
+
 ## Upgrading
 
-1. Replace the contents of `vendor/landlord/` wholesale from the upstream release.
-2. `python tools/run_tests.py` — all 16 suites must pass unchanged.
-3. `spid3r run benchmarks/run_benchmarks.mt > benchmarks/results.md` and commit the
+1. `python tools/vendor_check.py diff <path-to-landlord-checkout>` — read what is
+   actually changing before copying anything. If the only differences are files
+   `ml` never imports, the upgrade may not be worth the churn.
+2. Replace the contents of `vendor/landlord/` wholesale from the release.
+3. `python tools/vendor_check.py stamp <path-to-landlord-checkout>` — records the new
+   version and hashes. Commit this **in the same commit** as the files; a manifest
+   that lags the tree is worse than no manifest.
+4. `python tools/run_tests.py` — all 18 suites must pass unchanged.
+5. `spid3r run benchmarks/run_benchmarks.mt > benchmarks/results.md` and commit the
    new table if timings moved materially.
-4. `python tools/gen_doc_html.py` so the published page carries the new numbers.
+6. `python tools/gen_doc_html.py` so the published page carries the new numbers.
 
 The version floor is declared in `spider.toml` (`landlord = { version = ">=0.4.0" }`).
+Keep it in step with the manifest: the floor is what a package manager reads, the
+manifest is what the vendored tree actually is.
+
+> **Note on the sibling `landlord/` folder.** `Spid3r Packages/landlord` is not on
+> `SPID3R_PATH` and is not what `ml` imports — `vendor/landlord/` wins because it sits
+> inside this project. Upgrading the sibling package therefore does nothing for `ml`;
+> only re-stamping `vendor/` does.
+

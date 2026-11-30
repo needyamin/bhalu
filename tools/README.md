@@ -1,7 +1,7 @@
 # `tools/` — build and verification scripts
 
 Python 3, standard library only. No install step, no dependencies, no virtualenv.
-All four are run from the package root.
+All five are run from the package root.
 
 | script | writes | run it when |
 |---|---|---|
@@ -9,12 +9,14 @@ All four are run from the package root.
 | `gen_docs.py` | `documentation/api.md` | you changed a signature, a default or a `///` doc comment |
 | `gen_doc_html.py` | `html/doc.html` | after either of the above, or after `benchmarks/results.md` changes |
 | `run_tests.py` | nothing (runs the suites) | before every commit |
+| `vendor_check.py` | `vendor/landlord.manifest.json` (stamp only) | in CI, and whenever landlord ships a release |
 
 ```bash
 python tools/gen_facade.py
 python tools/gen_docs.py
 python tools/gen_doc_html.py
 python tools/run_tests.py
+python tools/vendor_check.py verify
 ```
 
 ## Why generation instead of hand-writing
@@ -54,3 +56,27 @@ python tools/run_tests.py reg pipe     # substring filters on the suite name
 It shells out to `spid3r run` for each `tests/test_*.mt`, reports pass/fail and
 elapsed time per suite, and exits non-zero if any suite fails — which is what CI
 should key on.
+
+## `vendor_check.py`
+
+`vendor/landlord/` is a pinned copy of the landlord package (see `vendor/README.md`),
+so upstream fixes never arrive on their own. This script makes that pin explicit and
+checkable:
+
+```bash
+python tools/vendor_check.py verify                          # CI gate: exit 1 if vendor/ drifted
+python tools/vendor_check.py diff <path-to-landlord-checkout> # what changed upstream?
+python tools/vendor_check.py diff <checkout> --patch          # ...with the actual hunks
+python tools/vendor_check.py stamp <checkout>                 # record a new release
+```
+
+`verify` hashes every vendored file against `vendor/landlord.manifest.json` and
+reports three kinds of drift: `EDITED` (a local patch that will vanish on the next
+upgrade), `MISSING` and `EXTRA`. Line endings are normalised to LF before hashing,
+so a fresh clone with `autocrlf` enabled still verifies clean.
+
+`diff` compares the vendored tree with any landlord checkout and prints the version
+change plus per-file `+added -removed` counts — enough to decide whether an upgrade
+is worth it before touching anything. Files that `ml` never imports still show up,
+which is the useful signal: a release that only touches `timeseries.mt` cannot break
+this package.
