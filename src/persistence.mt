@@ -47,19 +47,19 @@
 
 import "landlord/lib" as ll;
 import { NDArray } from "landlord/core";
-import "src/utils" as u;
-import "src/core" as core;
-import { BaseEstimator } from "src/core";
-import "src/preprocessing" as pp;
-import "src/regression" as reg;
-import "src/classification" as clf;
-import "src/cluster" as clu;
-import "src/ensemble" as ens;
-import "src/decomposition" as dc;
-import "src/feature" as feat;
-import "src/anomaly" as anom;
-import "src/pipeline" as pl;
-import { Pipeline, FeatureUnion, ColumnTransformer, CachedTransformer } from "src/pipeline";
+import "utils" as u;
+import "core" as core;
+import { BaseEstimator } from "core";
+import "preprocessing" as pp;
+import "regression" as reg;
+import "classification" as clf;
+import "cluster" as clu;
+import "ensemble" as ens;
+import "decomposition" as dc;
+import "feature" as feat;
+import "anomaly" as anom;
+import "pipeline" as pl;
+import { Pipeline, FeatureUnion, ColumnTransformer, CachedTransformer } from "pipeline";
 
 /// On-disk format identifier written as the first line of every file.
 public const MODEL_MAGIC: string = "spid3r-ml-model";

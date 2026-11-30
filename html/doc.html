@@ -257,8 +257,8 @@
   a random forest, a Gaussian mixture and an isolation forest without a single special case.</p>
 
   <pre><code><span class="k">import</span> "bhalu/lib" <span class="k">as</span> ml;
-<span class="k">import</span> { Ridge } <span class="k">from</span> "ml/regression";
-<span class="k">import</span> { StandardScaler } <span class="k">from</span> "ml/preprocessing";
+<span class="k">import</span> { Ridge } <span class="k">from</span> "bhalu/regression";
+<span class="k">import</span> { StandardScaler } <span class="k">from</span> "bhalu/preprocessing";
 
 <span class="k">let</span> sc = StandardScaler();
 <span class="k">let</span> model = Ridge(0.5);
@@ -391,10 +391,10 @@ println(string(X.shape));          <span class="c">// [120, 2]</span></code></pr
 
   <h4>Regression</h4>
   <pre><code><span class="k">import</span> "bhalu/lib" <span class="k">as</span> ml;
-<span class="k">import</span> { Ridge } <span class="k">from</span> "ml/regression";
-<span class="k">import</span> { StandardScaler } <span class="k">from</span> "ml/preprocessing";
-<span class="k">import</span> { train_test_split } <span class="k">from</span> "ml/model_selection";
-<span class="k">import</span> "ml/metrics" <span class="k">as</span> met;
+<span class="k">import</span> { Ridge } <span class="k">from</span> "bhalu/regression";
+<span class="k">import</span> { StandardScaler } <span class="k">from</span> "bhalu/preprocessing";
+<span class="k">import</span> { train_test_split } <span class="k">from</span> "bhalu/model_selection";
+<span class="k">import</span> "bhalu/metrics" <span class="k">as</span> met;
 
 <span class="k">fn</span> main() {
     <span class="k">let</span> split = train_test_split(X, y, 0.25, <span class="k">true</span>, 42);
@@ -426,7 +426,7 @@ RandomForestRegressor(40 trees, max_depth=6)
   importance[2] = 0.0078   importance[3] = 0.0031</code></pre>
 
   <h4>Classification</h4>
-  <pre><code><span class="k">import</span> { LogisticRegression } <span class="k">from</span> "ml/classification";
+  <pre><code><span class="k">import</span> { LogisticRegression } <span class="k">from</span> "bhalu/classification";
 
 <span class="k">let</span> model = LogisticRegression(1.0);
 model.fit(Xtr, ytr);
@@ -435,7 +435,7 @@ model.fit(Xtr, ytr);
 println(string(model.classes_));        <span class="c">// [0.0, 1.0, 2.0]</span></code></pre>
 
   <h4>Clustering</h4>
-  <pre><code><span class="k">import</span> { KMeans, k_sweep } <span class="k">from</span> "ml/cluster";
+  <pre><code><span class="k">import</span> { KMeans, k_sweep } <span class="k">from</span> "bhalu/cluster";
 
 <span class="k">let</span> km = KMeans(4, 300, 1.0e-4, 10, <span class="s">"k-means++"</span>, 42);
 km.fit(X);
@@ -885,9 +885,9 @@ println(gpt.generate(<span class="s">"the "</span>, 12, 0.7, 0));           <spa
   estimator. Every step is re-fitted inside each cross-validation fold, so no information
   leaks from the test split.</p>
 
-  <pre><code><span class="k">import</span> { Pipeline } <span class="k">from</span> "ml/pipeline";
-<span class="k">import</span> { StandardScaler, SimpleImputer, PolynomialFeatures } <span class="k">from</span> "ml/preprocessing";
-<span class="k">import</span> { cross_validate, GridSearchCV } <span class="k">from</span> "ml/model_selection";
+  <pre><code><span class="k">import</span> { Pipeline } <span class="k">from</span> "bhalu/pipeline";
+<span class="k">import</span> { StandardScaler, SimpleImputer, PolynomialFeatures } <span class="k">from</span> "bhalu/preprocessing";
+<span class="k">import</span> { cross_validate, GridSearchCV } <span class="k">from</span> "bhalu/model_selection";
 
 <span class="k">let</span> pipe = Pipeline(list(
     map(<span class="s">"name"</span>, <span class="s">"impute"</span>, <span class="s">"est"</span>, SimpleImputer(<span class="s">"mean"</span>)),
@@ -1102,7 +1102,7 @@ F 0.5
     </tbody>
   </table>
 
-  <pre><code><span class="k">import</span> "ml/persistence" <span class="k">as</span> pers;
+  <pre><code><span class="k">import</span> "bhalu/persistence" <span class="k">as</span> pers;
 
 pipe.fit(X, y);                                  <span class="c">// only a fitted model can be saved</span>
 pers.save_model(pipe, <span class="s">"model.mlmodel"</span>);

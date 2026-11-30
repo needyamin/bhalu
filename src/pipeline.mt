@@ -17,10 +17,10 @@
 
 import "landlord/lib" as ll;
 import { NDArray } from "landlord/core";
-import "src/utils" as u;
-import "src/core" as core;
-import { BaseEstimator, BaseTransformer, BaseClassifier, BaseRegressor } from "src/core";
-import "src/preprocessing" as pp;
+import "utils" as u;
+import "core" as core;
+import { BaseEstimator, BaseTransformer, BaseClassifier, BaseRegressor } from "core";
+import "preprocessing" as pp;
 
 // ---------------------------------------------------------------------------
 // small helpers

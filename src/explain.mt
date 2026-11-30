@@ -29,12 +29,12 @@
 
 import "landlord/lib" as ll;
 import { NDArray } from "landlord/core";
-import "src/utils" as u;
-import "src/core" as core;
-import { BaseEstimator } from "src/core";
-import "src/metrics" as met;
-import "src/feature" as feat;
-import "src/model_selection" as ms;
+import "utils" as u;
+import "core" as core;
+import { BaseEstimator } from "core";
+import "metrics" as met;
+import "feature" as feat;
+import "model_selection" as ms;
 
 // ---------------------------------------------------------------------------
 // helpers

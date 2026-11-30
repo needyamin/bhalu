@@ -298,11 +298,11 @@ anomaly screening: 12/125 hold-out rows flagged (contamination 0.05)
 
 ```spid3r
 import "bhalu/lib" as ml;                                  // 299 functions
-import { Ridge } from "ml/regression";                  // classes by name
-import { StandardScaler } from "ml/preprocessing";
-import { Pipeline } from "ml/pipeline";
-import "ml/metrics" as met;
-import "ml/persistence" as pers;
+import { Ridge } from "bhalu/regression";                  // classes by name
+import { StandardScaler } from "bhalu/preprocessing";
+import { Pipeline } from "bhalu/pipeline";
+import "bhalu/metrics" as met;
+import "bhalu/persistence" as pers;
 
 fn main() {
     // 1. validate + split

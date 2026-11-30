@@ -9,6 +9,7 @@ All five are run from the package root.
 | `gen_docs.py` | `documentation/api.md` | you changed a signature, a default or a `///` doc comment |
 | `gen_doc_html.py` | `html/doc.html` | after either of the above, or after `benchmarks/results.md` changes |
 | `run_tests.py` | nothing (runs the suites) | before every commit |
+| `check_installable.py` | nothing (builds a temp vendor/ layout) | before every publish |
 | `vendor_check.py` | `vendor/landlord.manifest.json` (stamp only) | in CI, and whenever landlord ships a release |
 
 ```bash
@@ -16,6 +17,7 @@ python tools/gen_facade.py
 python tools/gen_docs.py
 python tools/gen_doc_html.py
 python tools/run_tests.py
+python tools/check_installable.py
 python tools/vendor_check.py verify
 ```
 
@@ -56,6 +58,27 @@ python tools/run_tests.py reg pipe     # substring filters on the suite name
 It shells out to `spid3r run` for each `tests/test_*.mt`, reports pass/fail and
 elapsed time per suite, and exits non-zero if any suite fails — which is what CI
 should key on.
+
+## `check_installable.py`
+
+The test suites run against the repository layout, which is **not** the layout a
+user gets. `spkg install` flattens `src/` into `vendor/bhalu/`, so a module that
+imports `"src/utils"` resolves in the repo and fails for every consumer — there is
+no `src/` directory after install.
+
+```bash
+python tools/check_installable.py        # exit 0 if a consumer can import it
+python tools/check_installable.py -v     # keep the temp dir, echo the output
+```
+
+It does two things: scans `src/` for `"src/"`-prefixed imports (fast, points at the
+exact file and line), then copies the modules flat into a temp `vendor/bhalu/`
+alongside `vendor/landlord/` and runs a smoke program that fits a model and
+transforms an array. bhalu 0.1.0 shipped 38 such imports across five modules and
+passed all 18 suites while being unimportable; this is the check that catches it.
+
+Run it before every publish. A package that fails here will publish successfully
+and then fail on the first `import` a user writes.
 
 ## `vendor_check.py`
 

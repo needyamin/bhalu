@@ -1,6 +1,6 @@
 [package]
 name = "bhalu"
-version = "0.1.0"
+version = "0.1.1"
 entry = "src/lib.mt"
 description = "SPID3R ML — a Scikit-learn-inspired machine learning framework for Spid3r: preprocessing, regression, classification, clustering, ensembles, decomposition, feature engineering, model selection, metrics, anomaly detection, pipelines, explainability and persistence, built on landlord."
 license = "MIT"

@@ -49,8 +49,8 @@
 //   7. ascii_*             terminal fallbacks
 
 import "landlord/lib" as ll;
-import "src/utils" as u;
-import "src/metrics" as met;
+import "utils" as u;
+import "metrics" as met;
 
 public const PLOT_VERSION = "0.1.0";
 public const PLOT_FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";

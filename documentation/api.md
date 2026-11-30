@@ -12,8 +12,8 @@ it:
 
 ```spid3r
 import "bhalu/lib" as ml;
-import { Ridge, RandomForestRegressor } from "ml/regression";
-import { StandardScaler } from "ml/preprocessing";
+import { Ridge, RandomForestRegressor } from "bhalu/regression";
+import { StandardScaler } from "bhalu/preprocessing";
 
 let sc = StandardScaler();
 let model = Ridge(0.5);

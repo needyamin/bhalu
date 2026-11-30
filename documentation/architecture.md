@@ -152,7 +152,7 @@ public class Ridge extends BaseRegressor {
 ## Lifecycle of an estimator
 
 ```spid3r
-import { Ridge } from "ml/regression";
+import { Ridge } from "bhalu/regression";
 
 let model = Ridge(0.5);        // 1. construct: parameters only, no state
 model.fit(X, y);                   // 2. fit: validate, solve, store fitted attrs
