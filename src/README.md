@@ -16,7 +16,7 @@ everything else is allowed to depend on.
 | 2 · shared machinery | `tree.mt`, `metrics.mt` | `utils`, `core` |
 | 3 · estimators | `preprocessing.mt`, `regression.mt`, `classification.mt`, `cluster.mt`, `decomposition.mt`, `anomaly.mt` | layers 0–2 |
 | 4 · composites | `ensemble.mt`, `feature.mt`, `model_selection.mt`, `pipeline.mt` | layers 0–3 |
-| 5 · applied | `explain.mt`, `persistence.mt`, `neural.mt` | layers 0–4 |
+| 5 · applied | `explain.mt`, `persistence.mt`, `neural.mt`, `plot.mt` | layers 0–4 |
 | 6 · surface | `lib.mt` (generated), `cli.mt` | all of the above |
 
 `decomposition.mt` imports `cluster.mt` (for `NMF`'s initialisation), and
@@ -44,6 +44,7 @@ only two upward edges inside a layer.
 | `explain.mt` | tree importance, `shap_values`, `lime_explain`, partial dependence |
 | `persistence.mt` | the checksummed text model format, `save_model`, `load_model`, the registry |
 | `neural.mt` | `CharTokenizer`, `CausalSelfAttention`, `GPTBlock`, `GPT` — a character-level transformer whose attention backward pass is written by hand (no autograd) |
+| `plot.mt` | `Canvas` (SVG buffer), `LinearScale`, `Frame`, `GG` (layer grammar), `Report` — 21 statistical figures emitted as SVG text |
 | `lib.mt` | **generated** public facade — one flat namespace of functions |
 | `cli.mt` | the `ml` binary (`version`, `catalogue`, `demo`, `selftest`, `bench`, `help`) |
 
@@ -53,7 +54,8 @@ only two upward edges inside a layer.
 `public fn` re-export is an exact-argument wrapper, so the facade's signatures can
 never drift from the module they forward to. To add a public function: write it in
 its module with a `///` doc comment, add it to the `OWNERS` table in
-`tools/gen_facade.py`, then regenerate.
+`tools/gen_facade.py`, then regenerate. Names in the `EXCLUDE` set stay
+module-private — `plot.mt` keeps its colour arithmetic and geometry helpers there.
 
 ```bash
 python tools/gen_facade.py    # src/lib.mt

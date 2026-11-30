@@ -19,3 +19,8 @@ target/
 # Scratch files from previewing generated HTML
 *.preview.html
 .preview/
+
+# Reports written by examples/06_plots.mt and `ml plots` — regenerate, do not commit
+plots_report.html
+ml_plots.html
+_plot_test.*

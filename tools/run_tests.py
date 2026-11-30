@@ -58,6 +58,13 @@ def main(argv: list[str]) -> int:
             detail = (proc.stderr or proc.stdout).strip()
             failures.append((path.name, detail))
 
+    # `test_plot.mt` writes a figure and a report to prove the writers work.
+    for scratch in list(ROOT.glob("_plot_test.*")):
+        try:
+            scratch.unlink()
+        except OSError as exc:
+            print(f"warning: could not remove {scratch.name}: {exc}", file=sys.stderr)
+
     for leftover in sorted(set(ROOT.glob("*.model")) - models_before):
         try:
             leftover.unlink()

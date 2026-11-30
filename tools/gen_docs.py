@@ -68,6 +68,7 @@ MODULES = [
     ("explain", "Explainability", "importance, SHAP, LIME, partial dependence"),
     ("persistence", "Persistence", "versioned text model format"),
     ("neural", "Neural", "a character-level transformer trained from scratch"),
+    ("plot", "Plotting", "SVG figures, a layer grammar and an HTML report"),
 ]
 
 

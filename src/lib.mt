@@ -34,6 +34,7 @@ import "src/anomaly" as anom;
 import "src/pipeline" as pl;
 import "src/explain" as ex;
 import "src/persistence" as pers;
+import "src/plot" as plot;
 import { NDArray } from "landlord/core";
 import { RandomState } from "src/utils";
 import { Pipeline, FeatureUnion, ColumnTransformer } from "src/pipeline";
@@ -1043,4 +1044,90 @@ public fn inspect_model_file(path: string) -> map {
 }
 public fn verify_roundtrip(est, X, path = "model_roundtrip.tmp") -> map {
     return pers.verify_roundtrip(est, X, path);
+}
+
+// ---------------------------------------------------------------------------
+// plot.mt
+// ---------------------------------------------------------------------------
+
+public fn palette() -> list {
+    return plot.palette();
+}
+public fn palette_color(i: int) -> string {
+    return plot.palette_color(i);
+}
+public fn nice_ticks(lo: float, hi: float, n: int) -> list {
+    return plot.nice_ticks(lo, hi, n);
+}
+public fn save_svg(svg: string, path: string) -> string {
+    return plot.save_svg(svg, path);
+}
+public fn plot_scatter(x, y, o = null) -> string {
+    return plot.plot_scatter(x, y, o);
+}
+public fn plot_line(x, y, o = null) -> string {
+    return plot.plot_line(x, y, o);
+}
+public fn plot_hist(x, o = null) -> string {
+    return plot.plot_hist(x, o);
+}
+public fn plot_bar(labels, values, o = null) -> string {
+    return plot.plot_bar(labels, values, o);
+}
+public fn plot_box(data, o = null) -> string {
+    return plot.plot_box(data, o);
+}
+public fn plot_violin(data, o = null) -> string {
+    return plot.plot_violin(data, o);
+}
+public fn plot_ecdf(x, o = null) -> string {
+    return plot.plot_ecdf(x, o);
+}
+public fn plot_qq(x, o = null) -> string {
+    return plot.plot_qq(x, o);
+}
+public fn plot_heatmap(m, o = null) -> string {
+    return plot.plot_heatmap(m, o);
+}
+public fn plot_corr(X, names = null, o = null) -> string {
+    return plot.plot_corr(X, names, o);
+}
+public fn plot_confusion(y_true, y_pred, labels = null, o = null) -> string {
+    return plot.plot_confusion(y_true, y_pred, labels, o);
+}
+public fn plot_roc(y_true, scores, o = null) -> string {
+    return plot.plot_roc(y_true, scores, o);
+}
+public fn plot_pr(y_true, scores, o = null) -> string {
+    return plot.plot_pr(y_true, scores, o);
+}
+public fn plot_residuals(y_true, y_pred, o = null) -> string {
+    return plot.plot_residuals(y_true, y_pred, o);
+}
+public fn plot_learning_curve(sizes, train_scores, test_scores, o = null) -> string {
+    return plot.plot_learning_curve(sizes, train_scores, test_scores, o);
+}
+public fn plot_validation_curve(params, train_scores, test_scores, o = null) -> string {
+    return plot.plot_validation_curve(params, train_scores, test_scores, o);
+}
+public fn plot_importance(names, values = null, o = null) -> string {
+    return plot.plot_importance(names, values, o);
+}
+public fn plot_waterfall(names, contributions, base: float, pred: float, o = null) -> string {
+    return plot.plot_waterfall(names, contributions, base, pred, o);
+}
+public fn plot_scree(explained_ratio, o = null) -> string {
+    return plot.plot_scree(explained_ratio, o);
+}
+public fn plot_silhouette(X, labels, o = null) -> string {
+    return plot.plot_silhouette(X, labels, o);
+}
+public fn plot_pairplot(X, names = null, o = null) -> string {
+    return plot.plot_pairplot(X, names, o);
+}
+public fn sparkline(values) -> string {
+    return plot.sparkline(values);
+}
+public fn ascii_hist(values, bins: int = 12, width: int = 40) -> string {
+    return plot.ascii_hist(values, bins, width);
 }

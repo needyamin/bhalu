@@ -3,8 +3,8 @@
 Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
-- 150 classes (estimators, transformers, splitters, search objects, bases)
-- 330 module-level functions, 299 of them re-exported by `ml/lib`
+- 155 classes (estimators, transformers, splitters, search objects, bases)
+- 380 module-level functions, 326 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -41,6 +41,7 @@ checker can resolve the name in return annotations.
 - [Explainability](#explainability) — importance, SHAP, LIME, partial dependence (0 classes, 15 functions)
 - [Persistence](#persistence) — versioned text model format (0 classes, 15 functions)
 - [Neural](#neural) — a character-level transformer trained from scratch (4 classes, 0 functions)
+- [Plotting](#plotting) — SVG figures, a layer grammar and an HTML report (5 classes, 50 functions)
 
 ## Utilities
 
@@ -4154,6 +4155,457 @@ Methods beyond the estimator protocol:
 - `init_weights(text)`
 - `perplexity(text)`
 - `generate(prompt, n_tokens=40, temperature=0.8, top_k=0, seed=0)`
+
+## Plotting
+
+`ml/plot` — SVG figures, a layer grammar and an HTML report.
+
+**Constants**
+
+- `PLOT_VERSION`
+- `PLOT_FONT`
+
+### Classes
+
+| Class | Base | Constructor |
+|---|---|---|
+| `Canvas` | — | `w, h` |
+| `LinearScale` | — | `d0, d1, r0, r1` |
+| `Frame` | — | `w, h, xdom, ydom, o` |
+| `GG` | — | `x=null, y=null` |
+| `Report` | — | `title, subtitle=""` |
+
+#### `Canvas`
+
+An SVG element buffer. Every primitive appends one element and returns `self`, so calls can be chained.
+
+```spid3r
+Canvas(w: int, h: int)
+```
+
+Methods beyond the estimator protocol:
+
+- `raw(s)`
+- `rect(x, y, w, h, fill, stroke="none", sw=0.0, op=1.0)`
+- `line(x1, y1, x2, y2, stroke, sw=1.0, dash="", op=1.0)`
+- `circle(cx, cy, r, fill, stroke="none", sw=0.0, op=1.0)`
+- `polyline(pts, stroke, sw=1.5, dash="", op=1.0)`
+- `polygon(pts, fill, stroke="none", sw=0.0, op=1.0)`
+- `text(x, y, s, size=11.0, anchor="start", fill="#1c2733", weight="normal", rotate=0.0)`
+- `render()`
+
+#### `LinearScale`
+
+Linear mapping between a data range and a pixel range.
+
+```spid3r
+LinearScale(d0: float, d1: float, r0: float, r1: float)
+```
+
+Methods beyond the estimator protocol:
+
+- `map(v)`
+- `invert(p)`
+- `ticks(n)`
+
+#### `Frame`
+
+The plot rectangle plus everything that is not data: background, grid, axes, tick labels, titles and legend. Layers draw between `new` and `finish`.
+
+```spid3r
+Frame(w: int, h: int, xdom: list, ydom: list, o: map)
+```
+
+Methods beyond the estimator protocol:
+
+- `grid()`
+- `axes()`
+- `titles()`
+- `legend(items)`
+- `finish(legend_items)`
+
+#### `GG`
+
+A ggplot-shaped builder: layers accumulate, scales are computed once from all of them, and `svg()` renders. Methods return `self`, so calls chain.
+
+```spid3r
+GG(x = null, y = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `point(x=null, y=null, o=null)`
+- `line(x=null, y=null, o=null)`
+- `bar(x=null, y=null, o=null)`
+- `hist(x=null, o=null)`
+- `box(x=null, o=null)`
+- `violin(x=null, o=null)`
+- `ecdf(x=null, o=null)`
+- `smooth(x=null, y=null, o=null)`
+- `hline(y, o=null)`
+- `vline(x, o=null)`
+- `title(s)`
+- `subtitle(s)`
+- `xlab(s)`
+- `ylab(s)`
+- `size(w, h)`
+- `xlim(lo, hi)`
+- `ylim(lo, hi)`
+- `xticks(labels)`
+- `nogrid()`
+- `svg()`
+- `save(path)`
+
+#### `Report`
+
+Collects figures into one printable HTML page. SVGs are inlined, so the file works offline, in an email, or in a git repository.
+
+```spid3r
+Report(title: string, subtitle: string = "")
+```
+
+Methods beyond the estimator protocol:
+
+- `add(heading, svg, caption="")`
+- `size()`
+- `html()`
+- `save(path)`
+
+### Functions
+
+```spid3r
+ml.opt(o, k: string, d) -> any
+```
+
+Option lookup with a default: `opt(o, "grid", true)`.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.truthy(v) -> bool
+```
+
+Boolean coercion for options that may arrive as bool, int or float.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.f2(v: float) -> string
+```
+
+Two-decimal coordinate string (no binary-expansion noise).
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.fmt_axis(v: float, step: float) -> string
+```
+
+Axis tick label: integer when the step is integral, else as many decimals as the step needs (a step of 0.25 prints 0.25, never 0.2500000001).
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.esc(s: string) -> string
+```
+
+XML-escape text so labels cannot break the document.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.as_floats(v) -> list
+```
+
+Coerce an NDArray, a list or a scalar into a flat list of floats.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.as_items(v) -> list
+```
+
+Same, but labels may be strings: values are passed through untouched.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.min2(a: float, b: float) -> float
+```
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.max2(a: float, b: float) -> float
+```
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.lo_of(xs: list) -> float
+```
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.hi_of(xs: list) -> float
+```
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.palette() -> list
+```
+
+Category palette (Tableau 10). Cycles when there are more series than colours.
+
+```spid3r
+ml.palette_color(i: int) -> string
+```
+
+```spid3r
+ml.hex_rgb(s: string) -> list
+```
+
+"#rrggbb" -> list(r, g, b) as ints.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.rgb_hex(r: int, g: int, b: int) -> string
+```
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.mix_color(c1: string, c2: string, t: float) -> string
+```
+
+Linear RGB blend, `t` in [0, 1].
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.seq_color(t: float) -> string
+```
+
+Sequential ramp for heatmaps: light -> mid -> dark.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.div_color(t: float) -> string
+```
+
+Diverging ramp: negative -> neutral -> positive.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.ink_on(fill: string) -> string
+```
+
+Readable text colour for a filled cell.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.nice_ticks(lo: float, hi: float, n: int) -> list
+```
+
+Tick positions covering [lo, hi], roughly `n` of them, on 1/2/5 boundaries.
+
+```spid3r
+ml.kde_list(xs: list, grid: list, bandwidth: float) -> list
+```
+
+Gaussian kernel density on a grid; bandwidth 0 means Silverman's rule.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.box_stats(xs: list) -> map
+```
+
+Five-number summary plus the 1.5·IQR whisker rule.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.quantile_sorted_list(s: list, q: float) -> float
+```
+
+Quantile of an already-sorted list (linear interpolation).
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.ols_fit(xs: list, ys: list) -> any
+```
+
+Ordinary least squares: returns map("a" intercept, "b" slope, "r2").
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.save_svg(svg: string, path: string) -> string
+```
+
+Write an SVG string to disk; returns the path, or throws with the reason.
+
+```spid3r
+ml.plot_scatter(x, y, o = null) -> string
+```
+
+Scatter plot, optionally coloured by group labels and with an OLS line.
+
+```spid3r
+ml.plot_line(x, y, o = null) -> string
+```
+
+Line chart. `y` may be a list of series (each a list), with `series_names`.
+
+```spid3r
+ml.plot_hist(x, o = null) -> string
+```
+
+Histogram with optional kernel density overlay.
+
+```spid3r
+ml.plot_bar(labels, values, o = null) -> string
+```
+
+Bar chart from labels and values (vertical).
+
+```spid3r
+ml.plot_box(data, o = null) -> string
+```
+
+Box plots. `data` is a list of samples (one box per sample) or a flat list.
+
+```spid3r
+ml.plot_violin(data, o = null) -> string
+```
+
+Violin plots (kernel density) with an inner box summary.
+
+```spid3r
+ml.plot_ecdf(x, o = null) -> string
+```
+
+Empirical CDF.
+
+```spid3r
+ml.plot_qq(x, o = null) -> string
+```
+
+Normal Q-Q plot: sample quantiles against theoretical normal quantiles.
+
+```spid3r
+ml.plot_heatmap(m, o = null) -> string
+```
+
+Generic heatmap of a matrix (list of rows or NDArray).
+
+```spid3r
+ml.matrix_rows(m) -> list
+```
+
+Rows of a matrix as lists (accepts NDArray or list-of-lists).
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.plot_corr(X, names = null, o = null) -> string
+```
+
+Correlation matrix heatmap with coefficients printed in each cell.
+
+```spid3r
+ml.plot_confusion(y_true, y_pred, labels = null, o = null) -> string
+```
+
+Confusion matrix heatmap. Accepts (y_true, y_pred) or a matrix.
+
+```spid3r
+ml.plot_roc(y_true, scores, o = null) -> string
+```
+
+ROC curve with the AUC in the subtitle.
+
+```spid3r
+ml.plot_pr(y_true, scores, o = null) -> string
+```
+
+Precision-recall curve.
+
+```spid3r
+ml.plot_residuals(y_true, y_pred, o = null) -> string
+```
+
+Residuals against fitted values, with a zero line.
+
+```spid3r
+ml.plot_learning_curve(sizes, train_scores, test_scores, o = null) -> string
+```
+
+Learning curve: training and validation score against training-set size.
+
+```spid3r
+ml.plot_validation_curve(params, train_scores, test_scores, o = null) -> string
+```
+
+Validation curve: score against one hyper-parameter.
+
+```spid3r
+ml.plot_importance(names, values = null, o = null) -> string
+```
+
+Horizontal feature-importance bars, sorted by |value|. Accepts either `(names, values)` or the list of maps returned by `explain.feature_importance` (`map("feature", …, "importance", …)`).
+
+```spid3r
+ml.plot_waterfall(names, contributions, base: float, pred: float, o = null) -> string
+```
+
+SHAP-style waterfall: per-feature contributions from the base value to the model's prediction for one sample.
+
+```spid3r
+ml.plot_scree(explained_ratio, o = null) -> string
+```
+
+Scree plot: explained variance ratio per component, with a cumulative line.
+
+```spid3r
+ml.plot_silhouette(X, labels, o = null) -> string
+```
+
+Silhouette plot: one horizontal bar per sample, grouped and sorted by cluster.
+
+```spid3r
+ml.plot_pairplot(X, names = null, o = null) -> string
+```
+
+Pair plot: scatter panels off the diagonal, histograms on it.
+
+```spid3r
+ml.strip_svg(s: string) -> string
+```
+
+Drop the outer `<svg …>` / `</svg>` wrapper so a rendered panel can be translated into a larger canvas.
+
+*Module helper — call it through the module alias (`ml.plot`), it is not re-exported by `ml/lib`.*
+
+```spid3r
+ml.sparkline(values) -> string
+```
+
+Unicode sparkline of a numeric series (8 levels).
+
+```spid3r
+ml.ascii_hist(values, bins: int = 12, width: int = 40) -> string
+```
+
+ASCII histogram, 40 columns wide by default.
 
 ## Estimator protocol
 

@@ -2,6 +2,7 @@
 
 | document | read it when |
 |---|---|
+| [plotting.md](plotting.md) | you want to draw a result: the layer grammar, the 21 figures, reports, and what text-only SVG cannot do |
 | [quickstart.md](quickstart.md) | you want to see the framework working, with real output from the shipped examples |
 | [api.md](api.md) | you need an exact signature — every class, constructor, method, function and constant, generated from the sources |
 | [architecture.md](architecture.md) | you are extending the package: layering, the estimator hierarchy, fitted-state and serialisation design, and the Spid3r constraints that shaped the code |

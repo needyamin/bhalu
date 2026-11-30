@@ -334,3 +334,11 @@ fn main() {
 Next: the [API reference](api.md) for exact signatures, [algorithms](algorithms.md)
 for what each estimator solves, and [limitations](limitations.md) for the
 performance envelope and statistical caveats.
+
+---
+
+## Where to go next
+
+The results above are numbers. To see them, [`plotting.md`](plotting.md) covers the
+21 figures in `ml/plot` and the `Report` class that collects them into one
+self-contained HTML page; `examples/06_plots.mt` runs the whole loop.

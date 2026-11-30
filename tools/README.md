@@ -20,7 +20,7 @@ python tools/run_tests.py
 ## Why generation instead of hand-writing
 
 Three artefacts would otherwise be maintained by hand and would drift:
-`src/lib.mt` (299 re-exports), `documentation/api.md` (4115 lines)
+`src/lib.mt` (326 re-exports), `documentation/api.md` (4567 lines)
 and `doc.html` (~105 KB). Each generator reads the real sources — class
 declarations, constructor signatures, `///` comments, line counts — so a
 signature change cannot leave a stale document behind.
@@ -46,7 +46,7 @@ running the facade first keeps the three outputs describing the same commit.
 ## `run_tests.py`
 
 ```bash
-python tools/run_tests.py              # all 17 suites, about 67 s
+python tools/run_tests.py              # all 18 suites, about 70 s
 python tools/run_tests.py -v           # echo each program's output
 python tools/run_tests.py reg pipe     # substring filters on the suite name
 ```

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPID3R ML 0.1.0 — documentation</title>
-<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 150 classes, 330 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
+<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 155 classes, 380 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
 <style>
   :root{
     color-scheme: light;
@@ -200,6 +200,7 @@
       <a href="#m-explain">Explainability<i>0</i></a>
       <a href="#m-persistence">Persistence<i>0</i></a>
       <a href="#m-neural">Neural<i>4</i></a>
+      <a href="#m-plot">Plotting<i>5</i></a>
 
   <h5>Reference</h5>
   <a href="#benchmarks">Benchmarks</a>
@@ -213,16 +214,16 @@
 <section id="overview">
   <p class="eyebrow">Spid3r package · machine learning</p>
   <h1>Machine learning that behaves like <em>a library</em>, not a script collection.</h1>
-  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 150 classes,
-  330 module functions, one estimator protocol, and a code-free model format.
+  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 155 classes,
+  380 module functions, one estimator protocol, and a code-free model format.
   Every numeric routine — solves, factorisations, decompositions, quantiles — is delegated
   to <b>landlord</b>; this package contributes estimators, validation and glue.</p>
 
   <div class="stats">
-    <div class="stat"><b>150</b><span>classes</span></div>
-    <div class="stat"><b>330</b><span>functions</span></div>
-    <div class="stat"><b>16</b><span>modules</span></div>
-    <div class="stat"><b>35,513</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>155</b><span>classes</span></div>
+    <div class="stat"><b>380</b><span>functions</span></div>
+    <div class="stat"><b>17</b><span>modules</span></div>
+    <div class="stat"><b>38,415</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>16</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
   </div>
@@ -1640,6 +1641,49 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       </tbody>
     </table>
   </section>
+  <section class="mod" id="m-plot">
+    <div class="mh">
+      <h3>Plotting</h3>
+      <span class="file">src/plot.mt</span>
+      <span class="mc">5 classes · 50 functions · 2749 lines</span>
+    </div>
+    <p class="mdesc">SVG figures, a layer grammar and an HTML report.</p>
+    <table class="cat">
+      <thead><tr><th>Class</th><th>Base</th><th>Constructor</th><th>What it does</th></tr></thead>
+      <tbody>
+      <tr class="hit">
+        <td><code class="clsname">Canvas</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>w, h</code></td>
+        <td class="note">An SVG element buffer.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">LinearScale</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>d0, d1, r0, r1</code></td>
+        <td class="note">Linear mapping between a data range and a pixel range.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">Frame</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>w, h, xdom, ydom, o</code></td>
+        <td class="note">The plot rectangle plus everything that is not data: background, grid, axes, tick labels, titles and legend.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">GG</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>x=null, y=null</code></td>
+        <td class="note">A ggplot-shaped builder: layers accumulate, scales are computed once from all of them, and `svg()` renders.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">Report</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>title, subtitle=""</code></td>
+        <td class="note">Collects figures into one printable HTML page.</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
 
 <section id="benchmarks">
   <h2>Benchmarks <small>wall-clock ms, one machine</small></h2>
@@ -1783,11 +1827,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
 │   ├── explain.mt            importance, SHAP, LIME, PDP
 │   ├── persistence.mt        the model file format
 │   ├── neural.mt             a character-level transformer, trained from scratch
+│   ├── plot.mt               SVG figures, a layer grammar, an HTML report
 │   ├── lib.mt                public facade (generated, 299 re-exports)
 │   ├── cli.mt                the ml binary
 │   └── README.md             layer map, module index, conventions
-├── tests/                    17 suites — index in tests/README.md
-├── examples/                 5 runnable scripts — index in examples/README.md
+├── tests/                    18 suites — index in tests/README.md
+├── examples/                 6 runnable scripts — index in examples/README.md
 ├── benchmarks/               runner + committed results — index in benchmarks/README.md
 ├── documentation/
 │   ├── README.md             which document to read when
@@ -1805,7 +1850,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
 
 <section id="testing">
   <h2>Testing and tooling</h2>
-  <pre><code>python tools/run_tests.py            <span class="c"># all 17 suites, ~67 s</span>
+  <pre><code>python tools/run_tests.py            <span class="c"># all 18 suites, ~70 s</span>
 python tools/run_tests.py reg pipe   <span class="c"># name filters</span>
 spid3r run src/cli.mt selftest       <span class="c"># 33 checks</span>
 spid3r run benchmarks/run_benchmarks.mt</code></pre>
@@ -1842,7 +1887,7 @@ python tools/gen_doc_html.py    <span class="c"># doc.html</span></code></pre>
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>150 classes · 330 functions · 35,513 lines</span>
+  <span>155 classes · 380 functions · 38,415 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

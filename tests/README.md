@@ -1,11 +1,11 @@
-# `tests/` — 17 suites, one per module
+# `tests/` — 18 suites, one per module
 
 Each `test_*.mt` is a standalone Spid3r program with a `fn main()`. A non-zero
 exit code means failure; there is no test framework, no fixtures and no mocking.
 Run them all from the package root:
 
 ```bash
-python tools/run_tests.py            # all 17, about 67 s
+python tools/run_tests.py            # all 18, about 70 s
 python tools/run_tests.py -v         # also echo each program's output
 python tools/run_tests.py reg pipe   # only suites whose name contains a filter
 ```
@@ -22,20 +22,21 @@ These are **smoke tests first**. A suite constructs every estimator in its modul
 with non-degenerate parameters, fits it on deterministic synthetic data, calls
 `predict`/`transform`/`score`, and lets any runtime error fail the run. That is a
 deliberately broad net: it catches missing methods, shape mistakes, uninitialised
-fitted attributes and crashes across all 150 classes on every run.
+fitted attributes and crashes across all 155 classes on every run.
 
 On top of that, a few suites assert the invariants that would otherwise regress
 silently — the ones where "it ran" is not evidence of correctness:
 
 | suite | asserts | what is actually pinned |
 |---|---|---|
+| `test_plot.mt` | 230 | every figure is a closed `<svg>` with one root, no `NaN`/`inf`/`null`, and no coordinate outside its own canvas; the report inlines exactly as many figures as it holds |
 | `test_neural.mt` | 36 | every one of the 960 gradients of a tiny `GPT` matches a central finite difference to `1e-6`; the vocabulary round-trips; `clone` is unfitted; loss falls by more than half over 80 steps; `generate` reproduces a periodic corpus |
 | `test_ms.mt` | 12 | default scoring is R² for regressors and accuracy for classifiers; a fitted search reports `is_fitted()`, `family()` and predicts |
 | `test_pers.mt` | 4 | save/load round-trip preserves predictions; a corrupt checksum is rejected; a non-persistable class is refused *before* a file is written |
 | `test_expl.mt` | 4 | SHAP additivity holds to `1e-9` on both the sampling and the tree path |
 
-`test_neural.mt` is the one suite that is closer to a real unit test than a smoke
-test: hand-derived backpropagation is exactly the kind of code that runs happily
+`test_plot.mt` and `test_neural.mt` are the two suites closer to real unit tests
+than smoke tests: hand-derived backpropagation is exactly the kind of code that runs happily
 while being wrong, so the numbers are checked, not printed.
 
 Everything else prints. Read a suite's output when you change an algorithm: the
@@ -63,6 +64,7 @@ pretending the suite is stronger than it is.
 | `test_expl.mt` | `explain.mt` | tree importance, `shap_values`, `lime_explain`, partial dependence |
 | `test_pers.mt` | `persistence.mt` | round-trip of every registered class, checksum rejection, refusal path |
 | `test_neural.mt` | `neural.mt` | tokeniser, gradient check of every parameter, training loss curve, `score`/perplexity, `generate` |
+| `test_plot.mt` | `plot.mt` | scales, ticks, colour ramps, every figure's structure, coordinate bounds, file writers and the report |
 | `test_lib.mt` | `lib.mt` | the generated facade exports what the modules define |
 
 ## Adding a suite

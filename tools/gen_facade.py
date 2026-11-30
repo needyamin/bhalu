@@ -39,6 +39,7 @@ MODULES = [
     ("pipeline", "pl"),
     ("explain", "ex"),
     ("persistence", "pers"),
+    ("plot", "plot"),
 ]
 
 # when two modules export the same name the first one listed wins
@@ -69,6 +70,11 @@ EXCLUDE = {
     "copod_tails", "copod_score", "ecod_score",
     "itree_build", "itree_path", "average_path_length", "cov_of",
     "list_of", "resolve_names", "row_list",
+    # plotting internals: option access, formatting, colour arithmetic, geometry
+    "opt", "truthy", "f2", "fmt_axis", "esc", "as_floats", "as_items",
+    "min2", "max2", "lo_of", "hi_of", "hex_rgb", "rgb_hex", "mix_color",
+    "seq_color", "div_color", "ink_on", "kde_list", "box_stats",
+    "quantile_sorted_list", "ols_fit", "matrix_rows", "strip_svg",
 }
 
 CONSTANTS = {

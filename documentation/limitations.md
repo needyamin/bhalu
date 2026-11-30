@@ -6,6 +6,7 @@ you can observe today.
 
 - [Runtime and performance](#runtime-and-performance)
 - [The transformer is toy scale](#the-transformer-is-toy-scale)
+- [Plotting](#plotting)
 - [Approximations](#approximations)
 - [Statistical caveats](#statistical-caveats)
 - [Persistence](#persistence)
@@ -72,6 +73,48 @@ The gradient check in `tests/test_neural.mt` verifies all 960 parameters of a
 tiny model to `1e-6`. That check is not free — it costs two forward passes per
 parameter — so it is a test-scale guarantee, not something you can run on a model
 large enough to be interesting.
+
+## Plotting
+
+`plot.mt` emits SVG text. That choice buys portability and costs three things:
+
+**Text is not measured.** Spid3r has no font metrics, so the renderer assumes
+`0.55 × font-size` per character. Consequences you can see:
+
+- tick labels longer than ~8 characters on a narrow axis can still collide; the
+  renderer rotates them past 6 categories or 5 characters, and that heuristic is
+  the whole defence;
+- the legend box is sized from an estimate, so a label of unusual width can
+  overflow it;
+- `Report`'s print stylesheet scales figures, so on paper a wide figure is
+  shrunk rather than re-laid-out.
+
+**There is no interactivity and no raster export.** No tooltips, no zoom, no PNG.
+The output is deliberately script-free so a report can be emailed or opened
+offline; convert with any browser or `rsvg-convert` if you need a bitmap.
+
+**Cost is string concatenation.** Each element is appended to a growing string:
+
+| figure | elements | SVG size | time |
+|---|---|---|---|
+| 300-point scatter | ~300 circles | ~12 KB | instant |
+| 2 000-point scatter | ~2 000 circles | ~80 KB | noticeable |
+| 5 000-point scatter | ~5 000 circles | ~200 KB | a second or more |
+
+Subsample or aggregate before plotting a large sample; the figure does not get
+more readable at 5 000 points anyway.
+
+Also absent, deliberately:
+
+- **log scales** — every axis is linear, so a heavily skewed variable is better
+  shown with `plot_ecdf` or a log-transformed column;
+- **date/time axes** — pass numeric positions and label them with `xticks`;
+- **facets / small multiples** — `plot_pairplot` is the only grid layout; anything
+  else means composing figures yourself or placing several SVGs in a `Report`;
+- **a colour-blind-safe guarantee** — the palette is Tableau 10; it is not
+  perceptually uniform and the sequential ramp is not viridis;
+- **accessibility metadata** — figures carry `role="img"` but no `<title>`/`<desc>`
+  or alt text, so a screen reader gets nothing. Put the caption in the report.
 
 ## Approximations
 
@@ -235,7 +278,7 @@ is wasted work: the next `python tools/gen_facade.py` or
 
 ## How far the tests go
 
-`tests/` contains 17 suites and ~2 300 lines. They are a hybrid:
+`tests/` contains 18 suites and ~2 700 lines. They are a hybrid:
 
 **Smoke coverage.** Each suite drives every public entry point of its module with
 real data and prints the result. A pass means nothing threw and the printed
@@ -261,6 +304,8 @@ with `check` / `check_near` and a `throw` on failure:
   the estimator it wraps
 - every gradient of a tiny transformer matches a central finite difference to
   `1e-6` (960 parameters checked, `tests/test_neural.mt`)
+- every figure is a well-formed SVG with a single root, no `NaN`/`inf`/`null`,
+  and no coordinate outside its own canvas (230 checks, `tests/test_plot.mt`)
 - reproducible seeds give identical results
 
 They do **not** verify parity with scikit-learn. A few algorithms will produce

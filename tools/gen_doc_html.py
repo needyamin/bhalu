@@ -823,11 +823,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
 │   ├── explain.mt            importance, SHAP, LIME, PDP
 │   ├── persistence.mt        the model file format
 │   ├── neural.mt             a character-level transformer, trained from scratch
+│   ├── plot.mt               SVG figures, a layer grammar, an HTML report
 │   ├── lib.mt                public facade (generated, {{N_FACADE}} re-exports)
 │   ├── cli.mt                the ml binary
 │   └── README.md             layer map, module index, conventions
-├── tests/                    17 suites — index in tests/README.md
-├── examples/                 5 runnable scripts — index in examples/README.md
+├── tests/                    18 suites — index in tests/README.md
+├── examples/                 6 runnable scripts — index in examples/README.md
 ├── benchmarks/               runner + committed results — index in benchmarks/README.md
 ├── documentation/
 │   ├── README.md             which document to read when
@@ -845,7 +846,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
 
 <section id="testing">
   <h2>Testing and tooling</h2>
-  <pre><code>python tools/run_tests.py            <span class="c"># all 17 suites, ~67 s</span>
+  <pre><code>python tools/run_tests.py            <span class="c"># all 18 suites, ~70 s</span>
 python tools/run_tests.py reg pipe   <span class="c"># name filters</span>
 spid3r run src/cli.mt selftest       <span class="c"># 33 checks</span>
 spid3r run benchmarks/run_benchmarks.mt</code></pre>

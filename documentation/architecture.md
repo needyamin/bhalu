@@ -50,7 +50,7 @@ that forced particular design decisions.
                 ├──────────────────────────────────────────────┤
    algorithms   │  preprocessing  regression  classification   │
                 │  cluster  ensemble  decomposition  feature   │
-                │  anomaly  metrics  neural                    │
+                │  anomaly  metrics  neural  plot              │
                 ├──────────────────────────────────────────────┤
    shared tree  │  src/tree.mt   CART arena used by every      │
                 │                tree-based model              │
@@ -88,13 +88,18 @@ which is why every module can be imported on its own.
 | `explain.mt` | 1029 | 0 | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
 | `persistence.mt` | 846 | 0 | versioned, checksummed, code-free text format |
 | `neural.mt` | 1021 | 4 | character tokeniser, causal self-attention with a hand-written backward pass, transformer block, `GPT` |
-| `lib.mt` | 1046 | 0 | generated facade |
+| `plot.mt` | 2748 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
+| `lib.mt` | 1133 | 0 | generated facade |
 
 `metrics`, `explain` and `persistence` are pure function modules — they have no
 estimator state, so they are not classes. Everything else is an estimator or a
 transformer, except `neural.mt`, whose four classes are a tokeniser, an attention
 layer, a block and a model: only `GPT` sits in the estimator hierarchy (with
 `family() == "language_model"`), and the three building blocks are composed by it.
+`plot.mt` is the other exception: its five classes are drawing machinery
+(`Canvas`, `LinearScale`, `Frame`, `GG`, `Report`) and deliberately do **not**
+derive from `BaseEstimator` — a chart is not a fitted model, and giving it
+`fit`/`predict` would be a lie.
 
 ## The estimator hierarchy
 
