@@ -353,7 +353,7 @@ println(string(X.shape));          <span class="c">// [120, 2]</span></code></pr
       <tr><td><code>u.from_rows(rows, d)</code></td><td>list of equal-length lists, column count</td><td><code>[n, d]</code> array; throws if a row is short</td></tr>
       <tr><td><code>u.from_list(xs)</code></td><td>flat list of numbers</td><td><code>[n]</code> array</td></tr>
       <tr><td><code>u.col_array(X, j)</code></td><td>array, column index</td><td><code>[n]</code> array — one feature</td></tr>
-      <tr><td><code>u.to_list(a)</code></td><td>array</td><td>nested lists, for printing or plotting</td></tr>
+      <tr><td><code>a.to_list()</code></td><td>array <small>(a method, not a <code>u.</code> helper)</small></td><td>nested lists, for printing or plotting</td></tr>
       <tr><td><code>ll.array(nested, "float")</code></td><td>nested list, dtype</td><td>array with the shape inferred</td></tr>
     </tbody>
   </table>
@@ -4177,7 +4177,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr>
         <td><code>instance has no length</code></td>
         <td>an <code>NDArray</code> is not a list; <code>len()</code> does not apply</td>
-        <td><code>a.shape[0]</code> for rows, <code>u.to_list(a)</code> for a real list</td>
+        <td><code>a.shape[0]</code> for rows, <code>a.to_list()</code> for a real list</td>
       </tr>
       <tr>
         <td><code>expected a number, found map</code></td>
