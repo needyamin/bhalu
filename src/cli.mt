@@ -6,7 +6,7 @@
 //   ml demo         run a tour of the main workflows
 //   ml selftest     run the built-in assertion suite
 //   ml bench        micro-benchmarks of the hot paths
-//   ml plots        render a gallery of figures to ml_plots.html
+//   ml plots        render a gallery of figures to html/ml_plots.html
 //   ml help         usage
 
 import "landlord/lib" as ll;
@@ -152,7 +152,7 @@ fn cmd_help() {
     println("  demo         run a tour of the main workflows");
     println("  selftest     run the built-in assertion suite");
     println("  bench        micro-benchmarks of the hot paths");
-    println("  plots        write a gallery of figures to ml_plots.html");
+    println("  plots        write a gallery of figures to html/ml_plots.html");
     println("  help         this message");
 }
 
@@ -446,7 +446,7 @@ fn cmd_selftest() {
 // plots
 // ---------------------------------------------------------------------------
 
-/// Render one figure per result family to `ml_plots.html`. Synthetic data, real
+/// Render one figure per result family to `html/ml_plots.html`. Synthetic data, real
 /// estimators: the point is to show what each figure needs, not the data.
 fn cmd_plots() {
     let d = regression_data(240, 3);
@@ -490,7 +490,7 @@ fn cmd_plots() {
     rep.add("Silhouette", plot.plot_silhouette(b["X"], km.labels_));
     rep.add("Scree", plot.plot_scree(pca.explained_variance_ratio_));
 
-    let path = rep.save("ml_plots.html");
+    let path = rep.save("html/ml_plots.html");
     println("SPID3R ML " + u.ML_VERSION + " — figures");
     println("");
     println("  figures   " + string(rep.size()));

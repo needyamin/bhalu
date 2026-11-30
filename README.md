@@ -257,7 +257,7 @@ spid3r run src/cli.mt catalogue    # every registered class, grouped by module
 spid3r run src/cli.mt demo         # a tour: regression, classification, clustering, pipeline, explainability, persistence
 spid3r run src/cli.mt selftest     # built-in assertion suite (33 checks)
 spid3r run src/cli.mt bench        # micro-benchmarks of the hot paths
-spid3r run src/cli.mt plots        # write ml_plots.html: ten figures, inline SVG
+spid3r run src/cli.mt plots        # write html/ml_plots.html: ten figures, inline SVG
 spid3r run src/cli.mt help         # usage
 ```
 
@@ -274,12 +274,12 @@ Six runnable scripts, in order of difficulty:
 | [`examples/03_clustering.mt`](examples/03_clustering.mt) | 5 clustering algorithms compared on silhouette / Davies-Bouldin / Calinski-Harabasz, an elbow sweep, `predict` on probe points, PCA projection |
 | [`examples/04_full_workflow.mt`](examples/04_full_workflow.mt) | the whole framework end to end: leak-safe pipeline, cross-validation, grid search, nested CV, learning curve, permutation importance, exact SHAP, partial dependence, save/reload, anomaly screening |
 | [`examples/05_gpt.mt`](examples/05_gpt.mt) | a character-level transformer trained from scratch — loss curve, `score`, perplexity, temperature and top-k sampling |
-| [`examples/06_plots.mt`](examples/06_plots.mt) | 18 figures from real models — EDA, confusion matrix, ROC/PR, learning curve, residuals, importance, SHAP waterfall, silhouette, scree — written to `plots_report.html` |
+| [`examples/06_plots.mt`](examples/06_plots.mt) | 18 figures from real models — EDA, confusion matrix, ROC/PR, learning curve, residuals, importance, SHAP waterfall, silhouette, scree — written to `html/plots_report.html` |
 
 ```bash
 spid3r run examples/04_full_workflow.mt
 spid3r run examples/05_gpt.mt          # about a minute: 12-d model, 160 Adam steps
-spid3r run examples/06_plots.mt        # writes plots_report.html (18 figures)
+spid3r run examples/06_plots.mt        # writes html/plots_report.html (18 figures)
 ```
 
 `neural.mt` is deliberately outside the estimator catalogue: Spid3r has no autograd, so
@@ -315,7 +315,7 @@ The committed output is [`benchmarks/results.md`](benchmarks/results.md). Read i
 | [`documentation/plotting.md`](documentation/plotting.md) | the plotting API: the layer grammar, the 21 figures, reports, and the limits of text-only SVG |
 | [`documentation/quickstart.md`](documentation/quickstart.md) | a guided tour with real outputs |
 | [`documentation/`](documentation/README.md) | the index — which document to read when |
-| [`doc.html`](doc.html) | all of the above as one browsable, self-contained page with search |
+| [`html/doc.html`](html/doc.html) | all of the above as one browsable, self-contained page with search — the entry point |
 
 ## Project layout
 
@@ -323,7 +323,10 @@ The committed output is [`benchmarks/results.md`](benchmarks/results.md). Read i
 bhalu/
 ├── README.md                 this file
 ├── spider.toml               package manifest (name = "ml", bin = src/cli.mt)
-├── doc.html                  single-file documentation page (generated) — the entry point
+├── html/                     generated pages — doc.html is the entry point
+│   ├── doc.html              single-file documentation page (generated)
+│   ├── ml_plots.html         figure gallery from `ml plots` (generated)
+│   └── plots_report.html     18 figures from examples/06_plots.mt (generated)
 ├── src/                      one module per concern — index in src/README.md
 │   ├── utils.mt              RandomState, arrays, distances, kernels, CV indices
 │   ├── core.mt               validation + the estimator hierarchy
@@ -368,7 +371,7 @@ bhalu/
 Every directory carries a `README.md` that explains what belongs in it and how to
 work with it, so the tree is readable without this file.
 
-`src/lib.mt`, `documentation/api.md` and `doc.html` are **generated**. Edit the
+`src/lib.mt`, `documentation/api.md` and `html/doc.html` are **generated**. Edit the
 modules, then:
 
 ```bash

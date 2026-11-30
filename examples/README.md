@@ -17,7 +17,7 @@ is identical on every machine.
 | `03_clustering.mt` | `KMeans`, `AgglomerativeClustering`, `DBSCAN` and `GaussianMixture` on one dataset, internal indices (`silhouette`, `davies_bouldin`, `calinski_harabasz`), a k sweep, labelling new points | you have unlabelled data and no obvious k |
 | `04_full_workflow.mt` | a leakage-safe `Pipeline`, `cross_val_score`, `GridSearchCV` over `step__param` names, nested CV, permutation importance + SHAP + PDP, save/load with an integrity check | you are modelling for real and want the whole professional loop |
 | `05_gpt.mt` | `GPT` trained on a small corpus: the loss curve, `score` and perplexity, temperature and top-k sampling | you want to see a transformer's forward *and* backward pass written out by hand |
-| `06_plots.mt` | 18 figures from real models — histograms, box/violin by class, pair plot, correlation matrix, confusion matrix, ROC, PR, learning curve, residuals, importance, SHAP waterfall, silhouette, scree — collected into `plots_report.html` | you have results and need them on a page |
+| `06_plots.mt` | 18 figures from real models — histograms, box/violin by class, pair plot, correlation matrix, confusion matrix, ROC, PR, learning curve, residuals, importance, SHAP waterfall, silhouette, scree — collected into `html/plots_report.html` | you have results and need them on a page |
 
 ## Reading order
 
@@ -27,7 +27,7 @@ is identical on every machine.
 
 `06_plots.mt` is the output side of the package: it fits two classifiers, a
 regressor and a clusterer, then plots what they produced. It writes
-`plots_report.html` (about 300 KB, 18 inline SVGs, no scripts, no network).
+`html/plots_report.html` (about 300 KB, 18 inline SVGs, no scripts, no network).
 
 `05_gpt.mt` stands apart: it shares the protocol (`fit`, `score`, `get_params`,
 `clone`) but not the problem. It takes about a minute because it trains a real

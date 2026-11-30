@@ -88,7 +88,7 @@ which is why every module can be imported on its own.
 | `explain.mt` | 1029 | 0 | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
 | `persistence.mt` | 846 | 0 | versioned, checksummed, code-free text format |
 | `neural.mt` | 1021 | 4 | character tokeniser, causal self-attention with a hand-written backward pass, transformer block, `GPT` |
-| `plot.mt` | 2805 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
+| `plot.mt` | 2820 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
 | `lib.mt` | 1133 | 0 | generated facade |
 
 `metrics`, `explain` and `persistence` are pure function modules — they have no
@@ -373,7 +373,7 @@ Four scripts keep the generated parts honest:
 |---|---|---|
 | `tools/gen_facade.py` | `src/lib.mt` | parses every `public fn` signature and emits exact-argument re-export wrappers |
 | `tools/gen_docs.py` | `documentation/api.md` | parses classes, constructors, methods, doc comments and constants into the reference |
-| `tools/gen_doc_html.py` | `doc.html` | renders the same parsed data, plus the prose sections, as one self-contained page |
+| `tools/gen_doc_html.py` | `html/doc.html` | renders the same parsed data, plus the prose sections, as one self-contained page |
 | `tools/run_tests.py` | stdout | runs every `tests/test_*.mt` through `spid3r run`, reports PASS/FAIL with timings |
 
 `gen_facade.py` resolves duplicate names through an explicit `OWNERS` table and

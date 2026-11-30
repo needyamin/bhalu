@@ -48,7 +48,7 @@ that, prefer linear models, trees, forests and `KMeans`.
 
 Numbers are machine-specific. Re-run on your target hardware before quoting them,
 and commit the new `results.md` so the figure and the table never diverge. The
-`doc.html` benchmark section is generated from `results.md` — regenerate it after:
+`html/doc.html` benchmark section is generated from `results.md` — regenerate it after:
 
 ```bash
 python tools/gen_doc_html.py

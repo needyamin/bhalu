@@ -3,7 +3,7 @@
 //
 //   spid3r run examples/06_plots.mt
 //
-// Writes `plots_report.html` next to the package root: a self-contained page
+// Writes `html/plots_report.html` at the package root: a self-contained page
 // (inline SVG, no scripts, no network) with sixteen figures covering
 // exploratory data analysis, classification diagnostics, regression
 // diagnostics, clustering and explainability.
@@ -213,7 +213,7 @@ fn main() {
     // -----------------------------------------------------------------------
     // save
     // -----------------------------------------------------------------------
-    let path = rep.save("plots_report.html");
+    let path = rep.save("html/plots_report.html");
     println("figures: " + string(rep.size()));
     println("written: " + path);
     println("");

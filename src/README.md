@@ -60,7 +60,7 @@ module-private — `plot.mt` keeps its colour arithmetic and geometry helpers th
 ```bash
 python tools/gen_facade.py    # src/lib.mt
 python tools/gen_docs.py      # documentation/api.md
-python tools/gen_doc_html.py  # doc.html
+python tools/gen_doc_html.py  # html/doc.html
 ```
 
 ## Conventions

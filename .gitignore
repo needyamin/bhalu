@@ -21,6 +21,6 @@ target/
 .preview/
 
 # Reports written by examples/06_plots.mt and `ml plots` — regenerate, do not commit
-plots_report.html
-ml_plots.html
+html/plots_report.html
+html/ml_plots.html
 _plot_test.*

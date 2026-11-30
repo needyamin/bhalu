@@ -7,7 +7,7 @@ All four are run from the package root.
 |---|---|---|
 | `gen_facade.py` | `src/lib.mt` | you added, renamed or re-typed a `public fn` |
 | `gen_docs.py` | `documentation/api.md` | you changed a signature, a default or a `///` doc comment |
-| `gen_doc_html.py` | `doc.html` | after either of the above, or after `benchmarks/results.md` changes |
+| `gen_doc_html.py` | `html/doc.html` | after either of the above, or after `benchmarks/results.md` changes |
 | `run_tests.py` | nothing (runs the suites) | before every commit |
 
 ```bash
@@ -21,7 +21,7 @@ python tools/run_tests.py
 
 Three artefacts would otherwise be maintained by hand and would drift:
 `src/lib.mt` (326 re-exports), `documentation/api.md` (4567 lines)
-and `doc.html` (~105 KB). Each generator reads the real sources — class
+and `html/doc.html` (~240 KB). Each generator reads the real sources — class
 declarations, constructor signatures, `///` comments, line counts — so a
 signature change cannot leave a stale document behind.
 

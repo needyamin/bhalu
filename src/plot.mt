@@ -1519,11 +1519,25 @@ public class GG {
 // 6. Ready-made figures
 // ---------------------------------------------------------------------------
 
+/// Extra sentence for a write error: Spid3r has no `mkdir`, so a path with a
+/// directory component fails when that directory does not exist.
+fn dir_hint(path: string) -> string {
+    let i = 0;
+    while i < len(path) {
+        if path[i] == "/" {
+            return " (Spid3r cannot create directories — create the parent folder first)";
+        }
+        i += 1;
+    }
+    return "";
+}
+
 /// Write an SVG string to disk; returns the path, or throws with the reason.
 public fn save_svg(svg: string, path: string) -> string {
     let res = write_file(path, svg);
     if res.is_err() {
-        throw "save_svg: cannot write " + path + ": " + string(res.unwrap_err());
+        throw "save_svg: cannot write " + path + ": " + string(res.unwrap_err()) +
+              dir_hint(path);
     }
     return path;
 }
@@ -2736,7 +2750,8 @@ public class Report {
     public fn save(self, path: string) -> string {
         let res = write_file(path, self.html());
         if res.is_err() {
-            throw "Report.save: cannot write " + path + ": " + string(res.unwrap_err());
+            throw "Report.save: cannot write " + path + ": " + string(res.unwrap_err()) +
+                  dir_hint(path);
         }
         return path;
     }

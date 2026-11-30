@@ -180,6 +180,6 @@ rep.save("classification.html");
 ## Regenerating the reference
 
 `plot.mt` is an ordinary module: its `///` comments flow into `documentation/api.md`
-and `doc.html`, and its public functions are re-exported by `ml/lib` (except the
+and `html/doc.html`, and its public functions are re-exported by `ml/lib` (except the
 internals listed in `tools/gen_facade.py`'s `EXCLUDE` set). See
 [`tools/README.md`](../tools/README.md) for the regeneration order.

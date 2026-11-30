@@ -9,7 +9,7 @@
 | [algorithms.md](algorithms.md) | you want to know what an estimator actually solves, and which approximations are documented |
 | [limitations.md](limitations.md) | you are choosing an algorithm, or deciding whether to trust a result |
 | [spec/task.txt](spec/task.txt) | you want the original brief this package was built against |
-| [../doc.html](../doc.html) | you want all of it as one browsable page — self-contained, with a filter box |
+| [../html/doc.html](../html/doc.html) | you want all of it as one browsable page — task guides, every class and function, troubleshooting and the benchmarks, self-contained, with a filter box. **Start here.** |
 
 ## The one-paragraph version
 
@@ -30,7 +30,7 @@ validation and glue. Fitted state is serialised through a declared field block
 ```bash
 python tools/gen_docs.py      # documentation/api.md
 python tools/gen_facade.py    # src/lib.mt
-python tools/gen_doc_html.py  # doc.html
+python tools/gen_doc_html.py  # html/doc.html
 ```
 
 `gen_docs.py` reads the same ownership table as `gen_facade.py`, so the reference
