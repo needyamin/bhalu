@@ -1,0 +1,38 @@
+import { BaseEstimator, BaseTransformer } from "src/core";
+import "src/preprocessing" as P;
+import { StandardScaler, MinMaxScaler, RobustScaler, MaxAbsScaler, Normalizer } from "src/preprocessing";
+import { QuantileTransformer, PowerTransformer, LabelEncoder, OneHotEncoder, OrdinalEncoder } from "src/preprocessing";
+import { SimpleImputer, KNNImputer, MissingIndicator, PolynomialFeatures, Binarizer, KBinsDiscretizer } from "src/preprocessing";
+fn main() {
+    let X = list(list(1.0,10.0), list(2.0,20.0), list(3.0,30.0), list(4.0,40.0));
+    let sc = new StandardScaler();
+    println(sc.fit_transform(X).str());
+    println(string(sc.mean_) + " " + string(sc.scale_));
+    println(sc.inverse_transform(sc.transform(X)).str());
+    println(new MinMaxScaler().fit_transform(X).str());
+    println(new RobustScaler().fit_transform(X).str());
+    println(new MaxAbsScaler().fit_transform(X).str());
+    println(new Normalizer("l2").fit_transform(X).str());
+    println(new QuantileTransformer(4, "uniform").fit_transform(X).str());
+    println(new PowerTransformer("yeo-johnson", true).fit_transform(X).str());
+    let le = new LabelEncoder();
+    println(le.fit_transform(list(2.0, 1.0, 2.0, 3.0)).str());
+    println(string(le.classes_));
+    println(le.inverse_transform(le.transform(list(3.0,1.0))).str());
+    let oh = new OneHotEncoder();
+    println(oh.fit_transform(list(list(0.0,1.0), list(1.0,0.0), list(2.0,1.0))).str());
+    println(string(oh.get_feature_names_out()));
+    println(new OrdinalEncoder().fit_transform(list(list(5.0), list(7.0), list(5.0))).str());
+    let Xm = list(list(1.0, nan()), list(2.0, 4.0), list(nan(), 6.0), list(4.0, 8.0));
+    let si = new SimpleImputer("mean");
+    println(si.fit_transform(Xm).str());
+    println(string(si.statistics_));
+    let kn = new KNNImputer(2);
+    println(kn.fit_transform(Xm).str());
+    println(new MissingIndicator("all").fit_transform(Xm).str());
+    let pf = new PolynomialFeatures(2, false, true);
+    println(pf.fit_transform(list(list(2.0,3.0))).str());
+    println(string(pf.get_feature_names_out()));
+    println(new Binarizer(2.5).fit_transform(X).str());
+    println(new KBinsDiscretizer(2, "ordinal", "uniform").fit_transform(X).str());
+}

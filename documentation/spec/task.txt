@@ -1,0 +1,550 @@
+# Build SPID3R ML — A Complete Machine Learning Framework
+
+Develop a comprehensive, production-oriented Machine Learning framework named **`ml`** for the SPID3R programming language.
+
+The goal is to create an independent machine learning package inspired by Scikit-learn, providing classical machine learning, advanced modeling, data preprocessing, model evaluation, feature engineering, model selection, pipelines, and model management.
+
+## 1. Architecture and Dependencies
+
+- Create `ml` as a completely separate package.
+- Use the existing `landlord` package as the numerical computing foundation.
+- Reuse `landlord` for arrays, matrices, tensors, linear algebra, statistics, mathematical functions, and numerical operations.
+- Do not unnecessarily reimplement functionality already available in `landlord`.
+- Do not modify or break existing `landlord` functionality.
+- Design the framework to support future integration with the SPID3R `neural` package.
+- Follow SPID3R's existing syntax, runtime conventions, module system, package structure, and file extension conventions.
+- Use `.mt` files. Do not introduce `.matrix` or unrelated custom extensions.
+
+## 2. Core Engine (`core.mt`)
+
+Implement a reusable estimator architecture:
+
+- BaseEstimator
+- BaseClassifier
+- BaseRegressor
+- BaseClusterer
+- BaseTransformer
+- Model initialization
+- Model training (`fit`)
+- Prediction (`predict`)
+- Probability prediction (`predict_proba`)
+- Model scoring (`score`)
+- Parameter management (`get_params`, `set_params`)
+- Model cloning
+- Input validation
+- Feature validation
+- Shape and dtype validation
+- Missing-value validation
+- Random state management
+- Training state management
+- Model metadata
+- Convergence detection
+
+Establish consistent APIs across compatible algorithms.
+
+## 3. Data Preprocessing (`preprocessing.mt`)
+
+### Scaling
+- StandardScaler
+- MinMaxScaler
+- RobustScaler
+- MaxAbsScaler
+- Normalizer
+- QuantileTransformer
+- PowerTransformer
+
+### Encoding
+- OneHotEncoder
+- LabelEncoder
+- OrdinalEncoder
+- TargetEncoder
+- BinaryEncoder
+- FrequencyEncoder
+
+### Missing Value Handling
+- SimpleImputer
+- Mean Imputation
+- Median Imputation
+- Mode Imputation
+- Constant Imputation
+- KNNImputer
+- IterativeImputer
+- MissingIndicator
+
+### Transformations
+- PolynomialFeatures
+- Binarizer
+- KBinsDiscretizer
+- FunctionTransformer
+- Outlier handling
+- Feature normalization
+
+## 4. Regression (`regression.mt`)
+
+Implement:
+
+1. Linear Regression
+2. Multiple Linear Regression
+3. Polynomial Regression
+4. Ridge Regression
+5. Lasso Regression
+6. Elastic Net
+7. Bayesian Ridge
+8. SGD Regressor
+9. Huber Regressor
+10. RANSAC Regressor
+11. Theil-Sen Regressor
+12. Quantile Regression
+13. Decision Tree Regressor
+14. Random Forest Regressor
+15. Extra Trees Regressor
+16. Gradient Boosting Regressor
+17. AdaBoost Regressor
+18. Histogram Gradient Boosting Regressor
+19. KNN Regressor
+20. Support Vector Regression
+21. Gaussian Process Regression
+
+## 5. Classification (`classification.mt`)
+
+Implement:
+
+1. Logistic Regression
+2. Ridge Classifier
+3. Perceptron
+4. SGD Classifier
+5. Passive Aggressive Classifier
+6. Decision Tree Classifier
+7. Random Forest Classifier
+8. Extra Trees Classifier
+9. Gradient Boosting Classifier
+10. AdaBoost Classifier
+11. Histogram Gradient Boosting Classifier
+12. KNN Classifier
+13. Support Vector Machine
+14. Linear SVM
+15. Kernel SVM
+16. Gaussian Naive Bayes
+17. Multinomial Naive Bayes
+18. Bernoulli Naive Bayes
+19. Complement Naive Bayes
+20. Categorical Naive Bayes
+21. Gaussian Process Classifier
+22. Linear Discriminant Analysis
+23. Quadratic Discriminant Analysis
+
+Support:
+- Binary classification
+- Multiclass classification
+- Multilabel classification
+- Multioutput classification
+- Class weighting
+- Probability calibration
+
+## 6. Clustering (`cluster.mt`)
+
+Implement:
+
+1. K-Means
+2. Mini-Batch K-Means
+3. K-Medoids
+4. DBSCAN
+5. HDBSCAN
+6. OPTICS
+7. Agglomerative Clustering
+8. Hierarchical Clustering
+9. Spectral Clustering
+10. Mean Shift
+11. Affinity Propagation
+12. BIRCH
+13. Gaussian Mixture Models
+14. Fuzzy C-Means
+15. Bisecting K-Means
+
+Include cluster labels, centroids, distance calculations, cluster validation, and prediction or probability methods wherever mathematically supported.
+
+## 7. Ensemble Learning (`ensemble.mt`)
+
+Implement:
+
+- Bagging Classifier
+- Bagging Regressor
+- Random Forest
+- Extra Trees
+- AdaBoost
+- Gradient Boosting
+- Histogram Gradient Boosting
+- Voting Classifier
+- Voting Regressor
+- Stacking Classifier
+- Stacking Regressor
+- Blending
+- Random Subspace
+
+Keep XGBoost, LightGBM, and CatBoost as potential future integrations or independent implementations rather than mandatory dependencies.
+
+## 8. Dimensionality Reduction (`decomposition.mt`)
+
+Implement:
+
+- PCA
+- Incremental PCA
+- Kernel PCA
+- Sparse PCA
+- Truncated SVD
+- FastICA
+- Factor Analysis
+- Non-Negative Matrix Factorization
+- Random Projection
+- Feature Agglomeration
+
+Include explained variance, explained variance ratio, component extraction, inverse transformation, and reconstruction error.
+
+## 9. Feature Engineering (`feature.mt`)
+
+Implement:
+
+- Polynomial Features
+- Interaction Features
+- Feature Crosses
+- Feature Selection
+- Recursive Feature Elimination
+- Sequential Feature Selection
+- Mutual Information
+- Variance Threshold
+- SelectKBest
+- SelectPercentile
+- Permutation Importance
+- Feature Importance
+- Categorical Feature Transformation
+- Feature Extraction
+
+## 10. Model Selection (`model_selection.mt`)
+
+### Dataset Splitting
+- Train-Test Split
+- Stratified Split
+- Group Split
+- Time Series Split
+- Train-Validation-Test Split
+
+### Cross-Validation
+- K-Fold
+- Stratified K-Fold
+- Repeated K-Fold
+- Leave-One-Out
+- Leave-P-Out
+- Group K-Fold
+- Nested Cross-Validation
+
+### Hyperparameter Optimization
+- GridSearchCV
+- RandomizedSearchCV
+- Successive Halving
+- Bayesian Optimization
+- Parameter Sampling
+
+### Model Diagnostics
+- Learning Curves
+- Validation Curves
+- Model Comparison
+- Cross-Validation Scores
+
+Prevent data leakage by fitting preprocessing transformations only on the appropriate training folds.
+
+## 11. Evaluation Metrics (`metrics.mt`)
+
+### Classification Metrics
+- Accuracy
+- Precision
+- Recall
+- F1 Score
+- F-beta Score
+- ROC-AUC
+- PR-AUC
+- Log Loss
+- Confusion Matrix
+- Balanced Accuracy
+- Matthews Correlation Coefficient
+- Cohen's Kappa
+- Specificity
+- Sensitivity
+
+### Regression Metrics
+- MAE
+- MSE
+- RMSE
+- R²
+- Adjusted R²
+- MAPE
+- MSLE
+- Median Absolute Error
+- Explained Variance
+- Max Error
+
+### Clustering Metrics
+- Silhouette Score
+- Davies-Bouldin Index
+- Calinski-Harabasz Index
+- Adjusted Rand Index
+- Normalized Mutual Information
+- Homogeneity
+- Completeness
+- V-Measure
+
+## 12. Anomaly Detection (`anomaly.mt`)
+
+Implement:
+
+- Isolation Forest
+- Local Outlier Factor
+- One-Class SVM
+- Elliptic Envelope
+- HBOS
+- COPOD
+- ECOD
+- Mahalanobis Distance
+- KNN Anomaly Detection
+
+Design the architecture to support future autoencoder-based anomaly detection through integration with `neural`.
+
+## 13. Model Pipelines (`pipeline.mt`)
+
+Implement:
+
+- Pipeline
+- FeatureUnion
+- ColumnTransformer
+- Sequential Transformations
+- Custom Transformers
+- Pipeline Validation
+- Pipeline Serialization
+- Pipeline Parameter Management
+- Pipeline Caching
+
+Support complete preprocessing and training workflows with consistent interfaces.
+
+## 14. Model Explainability (`explain.mt`)
+
+Implement:
+
+- Feature Importance
+- Permutation Importance
+- SHAP
+- LIME
+- Partial Dependence
+- Individual Conditional Expectation
+- Decision Boundary Analysis
+- Prediction Explanation
+- Feature Contribution
+- Model Inspection
+
+Make expensive explanation techniques optional and clearly document model-specific limitations.
+
+## 15. Model Persistence (`persistence.mt`)
+
+Implement:
+
+- Save Models
+- Load Models
+- Export Models
+- Import Models
+- Model Metadata
+- Model Versioning
+- Model Configuration
+- Model Serialization
+- Pipeline Serialization
+- Model Compatibility Validation
+
+Use a documented, versioned serialization format. Include integrity checks and safe-loading protections. Never blindly execute untrusted serialized model data.
+
+## 16. Utilities (`utils.mt`)
+
+Implement:
+
+- Distance Metrics
+- Pairwise Distances
+- Kernel Functions
+- Data Validation
+- Random Sampling
+- Bootstrap Sampling
+- Class Weight Calculation
+- Label Encoding Utilities
+- Numerical Stability Utilities
+- Convergence Checking
+- Memory Management
+- Parallel Processing
+- Progress Reporting
+
+## 17. Project Structure
+
+Organize the package into logical modules:
+
+- src/core.mt
+- src/preprocessing.mt
+- src/regression.mt
+- src/classification.mt
+- src/cluster.mt
+- src/ensemble.mt
+- src/decomposition.mt
+- src/feature.mt
+- src/model_selection.mt
+- src/metrics.mt
+- src/anomaly.mt
+- src/pipeline.mt
+- src/explain.mt
+- src/persistence.mt
+- src/utils.mt
+
+Also create:
+
+- tests/
+- examples/
+- benchmarks/
+- documentation/
+- README
+- API reference
+- Installation instructions
+- Usage examples
+
+Adapt this structure to SPID3R's actual package loading conventions.
+
+## 18. Engineering and Performance Requirements
+
+Prioritize:
+
+- Numerical stability
+- Memory efficiency
+- Fast matrix operations
+- Vectorization
+- Efficient memory allocation
+- Reproducibility
+- Deterministic behavior where applicable
+- Parallel execution where beneficial
+- Input validation
+- Missing-value handling
+- Sample weighting
+- Multiclass support
+- Large dataset support
+- Efficient prediction
+- Model serialization
+- Error handling
+- Comprehensive documentation
+
+Use `landlord` numerical functions wherever possible.
+
+Avoid unnecessary copies of large arrays. Use appropriate numerical algorithms and stable decompositions. Do not sacrifice correctness for superficial benchmark performance.
+
+## 19. Testing Requirements
+
+Create comprehensive tests for every algorithm and module.
+
+Test:
+
+- Correctness against known mathematical examples
+- Shape and dimension validation
+- Invalid input handling
+- Empty datasets
+- Missing values
+- Numerical edge cases
+- Large datasets
+- Repeated fitting
+- Prediction consistency
+- Reproducibility
+- Convergence behavior
+- Multiclass behavior
+- Weighted samples
+- Serialization and restoration
+- Pipeline compatibility
+
+Include integration tests covering complete machine learning workflows.
+
+Add performance benchmarks for training time, prediction time, memory usage, and scaling behavior.
+
+Do not claim an algorithm is implemented or tested unless it actually is.
+
+## 20. Development Roadmap
+
+Implement in the following order:
+
+**Phase 1 — Foundation**
+- Core estimator architecture
+- Input validation
+- Train-Test Split
+- StandardScaler
+- MinMaxScaler
+- Linear Regression
+- Logistic Regression
+- KNN
+- Essential evaluation metrics
+
+**Phase 2 — Classical ML**
+- Decision Trees
+- Random Forest
+- SVM
+- Naive Bayes
+- K-Means
+- DBSCAN
+- PCA
+- Confusion Matrix
+
+**Phase 3 — Advanced ML**
+- Gradient Boosting
+- Ensemble Learning
+- Feature Engineering
+- Feature Selection
+- Cross-Validation
+- Hyperparameter Optimization
+
+**Phase 4 — Professional Modeling**
+- Model Pipelines
+- ColumnTransformer
+- Anomaly Detection
+- Model Explainability
+- Model Persistence
+- Model Comparison
+
+**Phase 5 — Advanced Ecosystem**
+- Gaussian Processes
+- Advanced Clustering
+- Bayesian Optimization
+- Multioutput Learning
+- Incremental Learning
+- Parallel Training
+- Distributed Training
+
+**Phase 6 — Ecosystem Integration**
+- Complete `landlord` integration
+- Future `neural` integration
+- Dataset utilities
+- Model deployment interfaces
+- Documentation
+- Performance optimization
+
+## 21. Important Development Instructions
+
+1. First inspect the existing SPID3R language implementation, runtime, package system, syntax, and the actual `landlord` repository.
+2. Understand the real APIs and capabilities of `landlord` before implementing anything.
+3. Do not invent SPID3R syntax, runtime features, or functions that do not exist.
+4. Design a technically sound architecture before creating files.
+5. Implement in phases, not as one giant untested code generation task.
+6. Write complete, functional implementations rather than placeholder methods or fake algorithms.
+7. Ensure all algorithms mathematically implement their intended behavior.
+8. Reuse existing numerical operations from `landlord`.
+9. Maintain consistent public APIs and meaningful error messages.
+10. Test every implementation using the actual SPID3R runtime.
+11. Fix all discovered errors before marking a phase complete.
+12. Document limitations and unsupported functionality honestly.
+13. Maintain backward compatibility as the package evolves.
+14. Do not modify unrelated SPID3R packages.
+15. Do not claim completion based on generated source files alone; require successful execution and tests.
+
+## Final Objective
+
+Build `ml` into a powerful, independent, reliable, extensible machine learning framework for SPID3R.
+
+It should provide a cohesive ecosystem for data preprocessing, statistical modeling, regression, classification, clustering, ensemble learning, feature engineering, model selection, evaluation, explainability, and model persistence.
+
+The quality of implementations, API consistency, numerical correctness, runtime compatibility, and performance are more important than the total number of algorithms.
+
+Start by auditing the existing SPID3R runtime and `landlord` package. Then create an implementation plan based on actual capabilities and begin Phase 1.

@@ -1,0 +1,1642 @@
+// model_selection.mt — dataset splitting, cross-validation, hyper-parameter
+// search and model diagnostics.
+//
+// Splitting
+//   train_test_split, stratified_split, group_split, time_series_split,
+//   train_validation_test_split
+// Cross-validation
+//   KFold, StratifiedKFold, RepeatedKFold, LeaveOneOut, LeavePOut, GroupKFold,
+//   nested_cross_validate
+// Search
+//   GridSearchCV, RandomizedSearchCV, HalvingGridSearchCV, BayesianSearchCV
+// Diagnostics
+//   cross_val_score, cross_validate, cross_val_predict, learning_curve,
+//   validation_curve, compare_models
+//
+// Every scorer is expressed as "higher is better": error metrics are returned
+// negated (the `neg_` prefix), so a search can always maximise the score.
+
+import "landlord/lib" as ll;
+import { NDArray } from "landlord/core";
+import "utils" as u;
+import { RandomState } from "utils";
+import "core" as core;
+import { BaseEstimator } from "core";
+import "metrics" as met;
+
+// ---------------------------------------------------------------------------
+// 1. dataset splitting
+// ---------------------------------------------------------------------------
+
+/// Split `X` / `y` into train and test subsets.
+///
+/// Returns `map("X_train","X_test","y_train","y_test","train_index","test_index")`.
+public fn train_test_split(X, y = null, test_size: float = 0.25,
+                           shuffle: bool = true, random_state = null) -> map {
+    let Xa = core.check_X("train_test_split", X);
+    let n = Xa.shape[0];
+    let rng = u.random_state(random_state);
+    let idx = u.split_indices(n, test_size, shuffle, rng);
+    let tr = idx["train"];
+    let te = idx["test"];
+    let out = map(
+        "X_train", u.take_rows(Xa, tr),
+        "X_test", u.take_rows(Xa, te),
+        "train_index", tr,
+        "test_index", te
+    );
+    if y != null {
+        let ya = core.to_1d(y, "train_test_split");
+        out["y_train"] = u.from_list(labels_at_list(ya, tr));
+        out["y_test"] = u.from_list(labels_at_list(ya, te));
+    }
+    return out;
+}
+
+/// Class-balanced train/test split.
+public fn stratified_split(X, y, test_size: float = 0.25,
+                           random_state = null) -> map {
+    let Xa = core.check_X("stratified_split", X);
+    let ya = core.to_1d(y, "stratified_split");
+    let rng = u.random_state(random_state);
+    let idx = u.stratified_split_indices(list_of_values(ya), test_size, rng);
+    let tr = idx["train"];
+    let te = idx["test"];
+    return map(
+        "X_train", u.take_rows(Xa, tr),
+        "X_test", u.take_rows(Xa, te),
+        "y_train", u.from_list(labels_at_list(ya, tr)),
+        "y_test", u.from_list(labels_at_list(ya, te)),
+        "train_index", tr,
+        "test_index", te
+    );
+}
+
+/// Split so that no group appears in both sides.
+public fn group_split(X, y, groups: list, test_size: float = 0.25,
+                      random_state = null) -> map {
+    let Xa = core.check_X("group_split", X);
+    let ya = core.to_1d(y, "group_split");
+    let rng = u.random_state(random_state);
+    let uniq = list();
+    let seen = map();
+    let i = 0;
+    while i < len(groups) {
+        let key = string(groups[i]);
+        if not seen.has(key) {
+            seen[key] = true;
+            uniq.push(key);
+        }
+        i += 1;
+    }
+    let order = rng.shuffle(uniq);
+    let n_test = int(float(len(order)) * test_size + 0.5);
+    if n_test < 1 and len(order) > 1 {
+        n_test = 1;
+    }
+    let test_keys = map();
+    i = 0;
+    while i < n_test {
+        test_keys[order[i]] = true;
+        i += 1;
+    }
+    let tr = list();
+    let te = list();
+    i = 0;
+    while i < len(groups) {
+        if test_keys.has(string(groups[i])) {
+            te.push(i);
+        } else {
+            tr.push(i);
+        }
+        i += 1;
+    }
+    return map(
+        "X_train", u.take_rows(Xa, tr),
+        "X_test", u.take_rows(Xa, te),
+        "y_train", u.from_list(labels_at_list(ya, tr)),
+        "y_test", u.from_list(labels_at_list(ya, te)),
+        "train_index", tr,
+        "test_index", te
+    );
+}
+
+/// Expanding-window splits for ordered data: every fold trains on the past and
+/// tests on the immediately following block.
+public fn time_series_split(X, y = null, n_splits: int = 5,
+                            test_size = null) -> list {
+    let Xa = core.check_X("time_series_split", X);
+    let n = Xa.shape[0];
+    if n_splits < 2 {
+        throw "time_series_split: n_splits must be >= 2";
+    }
+    let ts = test_size;
+    if ts == null {
+        ts = n / (n_splits + 1);
+    }
+    let step = int(ts);
+    if step < 1 {
+        step = 1;
+    }
+    let out = list();
+    let f = 0;
+    while f < n_splits {
+        let test_start = n - (n_splits - f) * step;
+        let test_end = test_start + step;
+        if test_start < 1 {
+            f += 1;
+            continue;
+        }
+        if test_end > n {
+            test_end = n;
+        }
+        let tr = list();
+        let i = 0;
+        while i < test_start {
+            tr.push(i);
+            i += 1;
+        }
+        let te = list();
+        i = test_start;
+        while i < test_end {
+            te.push(i);
+            i += 1;
+        }
+        out.push(map(
+            "train_index", tr,
+            "test_index", te,
+            "fold", f
+        ));
+        f += 1;
+    }
+    return out;
+}
+
+/// Three-way split with an explicit validation fraction.
+public fn train_validation_test_split(X, y = null, test_size: float = 0.2,
+                                      val_size: float = 0.2,
+                                      random_state = null) -> map {
+    let Xa = core.check_X("train_validation_test_split", X);
+    let n = Xa.shape[0];
+    let rng = u.random_state(random_state);
+    let first = u.split_indices(n, test_size, true, rng);
+    let rest = first["train"];
+    let holdout = first["test"];
+    let Xr = u.take_rows(Xa, rest);
+    let rng2 = u.random_state(random_state);
+    let inner = u.split_indices(len(rest), val_size / (1.0 - test_size), true, rng2);
+    let tr_local = inner["train"];
+    let va_local = inner["test"];
+    let tr = list();
+    let i = 0;
+    while i < len(tr_local) {
+        tr.push(rest[tr_local[i]]);
+        i += 1;
+    }
+    let va = list();
+    i = 0;
+    while i < len(va_local) {
+        va.push(rest[va_local[i]]);
+        i += 1;
+    }
+    let out = map(
+        "X_train", u.take_rows(Xa, tr),
+        "X_validation", u.take_rows(Xa, va),
+        "X_test", u.take_rows(Xa, holdout),
+        "train_index", tr,
+        "validation_index", va,
+        "test_index", holdout
+    );
+    if y != null {
+        let ya = core.to_1d(y, "train_validation_test_split");
+        out["y_train"] = u.from_list(labels_at_list(ya, tr));
+        out["y_validation"] = u.from_list(labels_at_list(ya, va));
+        out["y_test"] = u.from_list(labels_at_list(ya, holdout));
+    }
+    return out;
+}
+
+/// Values of a 1-D array at the given row indices.
+public fn labels_at_list(a, idx: list) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(idx) {
+        out.push(a.data[idx[i]]);
+        i += 1;
+    }
+    return out;
+}
+
+/// A 1-D array as a plain list.
+public fn list_of_values(a) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(a.data) {
+        out.push(a.data[i]);
+        i += 1;
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// 2. cross-validation iterators
+// ---------------------------------------------------------------------------
+
+/// Plain K-fold.
+public class KFold {
+    public let n_splits: int;
+    public let shuffle: bool;
+    public let random_state: any;
+
+    fn new(n_splits: int = 5, shuffle: bool = true, random_state = null) {
+        self.n_splits = n_splits;
+        self.shuffle = shuffle;
+        self.random_state = random_state;
+    }
+
+    /// List of `map("train_index", .., "test_index", ..)` folds.
+    public fn split(self, n: int) -> list {
+        let parts = u.kfold_indices(n, self.n_splits, self.shuffle,
+                                    u.random_state(self.random_state));
+        let out = list();
+        let f = 0;
+        while f < len(parts) {
+            let te = parts[f];
+            let tr = list();
+            let g = 0;
+            while g < len(parts) {
+                if g != f {
+                    let q = 0;
+                    while q < len(parts[g]) {
+                        tr.push(parts[g][q]);
+                        q += 1;
+                    }
+                }
+                g += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", f));
+            f += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+/// Class-stratified K-fold.
+public class StratifiedKFold {
+    public let n_splits: int;
+    public let shuffle: bool;
+    public let random_state: any;
+
+    fn new(n_splits: int = 5, shuffle: bool = true, random_state = null) {
+        self.n_splits = n_splits;
+        self.shuffle = shuffle;
+        self.random_state = random_state;
+    }
+
+    public fn split(self, y: list) -> list {
+        let parts = u.stratified_kfold_indices(y, self.n_splits, self.shuffle,
+                                               u.random_state(self.random_state));
+        let out = list();
+        let f = 0;
+        while f < len(parts) {
+            let te = parts[f];
+            let tr = list();
+            let g = 0;
+            while g < len(parts) {
+                if g != f {
+                    let q = 0;
+                    while q < len(parts[g]) {
+                        tr.push(parts[g][q]);
+                        q += 1;
+                    }
+                }
+                g += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", f));
+            f += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+/// K-fold repeated with different shuffles.
+public class RepeatedKFold {
+    public let n_splits: int;
+    public let n_repeats: int;
+    public let random_state: any;
+
+    fn new(n_splits: int = 5, n_repeats: int = 3, random_state = null) {
+        self.n_splits = n_splits;
+        self.n_repeats = n_repeats;
+        self.random_state = random_state;
+    }
+
+    public fn split(self, n: int) -> list {
+        let base = u.random_state(self.random_state);
+        let out = list();
+        let r = 0;
+        while r < self.n_repeats {
+            let parts = u.kfold_indices(n, self.n_splits, true, base);
+            let f = 0;
+            while f < len(parts) {
+                let te = parts[f];
+                let tr = list();
+                let g = 0;
+                while g < len(parts) {
+                    if g != f {
+                        let q = 0;
+                        while q < len(parts[g]) {
+                            tr.push(parts[g][q]);
+                            q += 1;
+                        }
+                    }
+                    g += 1;
+                }
+                out.push(map("train_index", tr, "test_index", te,
+                             "fold", f, "repeat", r));
+                f += 1;
+            }
+            r += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits * self.n_repeats;
+    }
+}
+
+/// Leave-one-out: every sample is a test fold exactly once.
+public class LeaveOneOut {
+    fn new() {
+    }
+
+    public fn split(self, n: int) -> list {
+        let out = list();
+        let i = 0;
+        while i < n {
+            let tr = list();
+            let j = 0;
+            while j < n {
+                if j != i {
+                    tr.push(j);
+                }
+                j += 1;
+            }
+            out.push(map("train_index", tr, "test_index", list(i), "fold", i));
+            i += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return 0;
+    }
+}
+
+/// Leave-p-out: every p-subset is a test fold. Can explode combinatorially.
+public class LeavePOut {
+    public let p: int;
+
+    fn new(p: int = 1) {
+        self.p = p;
+    }
+
+    public fn split(self, n: int) -> list {
+        if self.p < 1 or self.p >= n {
+            throw "LeavePOut: p must satisfy 1 <= p < n_samples";
+        }
+        let combos = combinations(n, self.p);
+        let out = list();
+        let c = 0;
+        while c < len(combos) {
+            let te = combos[c];
+            let in_test = map();
+            let q = 0;
+            while q < len(te) {
+                in_test[string(te[q])] = true;
+                q += 1;
+            }
+            let tr = list();
+            let i = 0;
+            while i < n {
+                if not in_test.has(string(i)) {
+                    tr.push(i);
+                }
+                i += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", c));
+            c += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return 0;
+    }
+}
+
+/// All `k`-subsets of `0..n-1`, in lexicographic order.
+public fn combinations(n: int, k: int) -> list {
+    let out = list();
+    let idx = list();
+    let i = 0;
+    while i < k {
+        idx.push(i);
+        i += 1;
+    }
+    while true {
+        let row = list();
+        i = 0;
+        while i < k {
+            row.push(idx[i]);
+            i += 1;
+        }
+        out.push(row);
+        // advance
+        let pos = k - 1;
+        while pos >= 0 and idx[pos] == n - k + pos {
+            pos -= 1;
+        }
+        if pos < 0 {
+            break;
+        }
+        idx[pos] = idx[pos] + 1;
+        let q = pos + 1;
+        while q < k {
+            idx[q] = idx[q - 1] + 1;
+            q += 1;
+        }
+    }
+    return out;
+}
+
+/// K-fold that keeps every group inside a single fold.
+public class GroupKFold {
+    public let n_splits: int;
+
+    fn new(n_splits: int = 5) {
+        self.n_splits = n_splits;
+    }
+
+    public fn split(self, groups: list) -> list {
+        let order = list();
+        let seen = map();
+        let i = 0;
+        while i < len(groups) {
+            let key = string(groups[i]);
+            if not seen.has(key) {
+                seen[key] = true;
+                order.push(key);
+            }
+            i += 1;
+        }
+        if len(order) < self.n_splits {
+            throw "GroupKFold: fewer groups (" + string(len(order)) + ") than splits (" + string(self.n_splits) + ")";
+        }
+        let bucket = map();
+        i = 0;
+        while i < len(order) {
+            bucket[order[i]] = i % self.n_splits;
+            i += 1;
+        }
+        let out = list();
+        let f = 0;
+        while f < self.n_splits {
+            let tr = list();
+            let te = list();
+            i = 0;
+            while i < len(groups) {
+                if int(bucket[string(groups[i])]) == f {
+                    te.push(i);
+                } else {
+                    tr.push(i);
+                }
+                i += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", f));
+            f += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. scoring
+// ---------------------------------------------------------------------------
+
+/// Apply a named scorer. All scorers are "higher is better".
+public fn score_estimator(est, X, y, scoring: string) -> float {
+    if scoring == "accuracy" {
+        return met.accuracy_score(y, est.predict(X));
+    }
+    if scoring == "balanced_accuracy" {
+        return met.balanced_accuracy_score(y, est.predict(X));
+    }
+    if scoring == "f1" or scoring == "f1_macro" {
+        return met.f1_score(y, est.predict(X), "macro");
+    }
+    if scoring == "f1_binary" {
+        return met.f1_score(y, est.predict(X));
+    }
+    if scoring == "f1_weighted" {
+        return met.f1_score(y, est.predict(X), "weighted");
+    }
+    if scoring == "precision" {
+        return met.precision_score(y, est.predict(X), "macro");
+    }
+    if scoring == "recall" {
+        return met.recall_score(y, est.predict(X), "macro");
+    }
+    if scoring == "roc_auc" {
+        let P = est.predict_proba(X);
+        let k = P.shape[1];
+        if k == 2 {
+            return met.roc_auc_score(y, proba_column(P, 1));
+        }
+        return met.roc_auc_score(y, P);
+    }
+    if scoring == "log_loss" {
+        return -met.log_loss(y, est.predict_proba(X));
+    }
+    if scoring == "matthews" or scoring == "mcc" {
+        return met.matthews_corrcoef(y, est.predict(X));
+    }
+    if scoring == "r2" {
+        return met.r2_score(y, est.predict(X));
+    }
+    if scoring == "explained_variance" {
+        return met.explained_variance_score(y, est.predict(X));
+    }
+    if scoring == "neg_mean_squared_error" or scoring == "neg_mse" {
+        return -met.mean_squared_error(y, est.predict(X));
+    }
+    if scoring == "neg_root_mean_squared_error" or scoring == "neg_rmse" {
+        return -met.root_mean_squared_error(y, est.predict(X));
+    }
+    if scoring == "neg_mean_absolute_error" or scoring == "neg_mae" {
+        return -met.mean_absolute_error(y, est.predict(X));
+    }
+    if scoring == "neg_mean_absolute_percentage_error" or scoring == "neg_mape" {
+        return -met.mean_absolute_percentage_error(y, est.predict(X));
+    }
+    if scoring == "neg_median_absolute_error" {
+        return -met.median_absolute_error(y, est.predict(X));
+    }
+    if scoring == "silhouette" {
+        return met.silhouette_score(X, est.labels_);
+    }
+    if scoring == "adjusted_rand" {
+        return met.adjusted_rand_score(y, est.predict(X));
+    }
+    throw "unknown scoring '" + scoring + "'";
+}
+
+/// One column of a probability matrix as a 1-D array.
+public fn proba_column(P, c: int) {
+    let n = P.shape[0];
+    let k = P.shape[1];
+    let out = list();
+    let i = 0;
+    while i < n {
+        out.push(P.data[i * k + c]);
+        i += 1;
+    }
+    return u.from_list(out);
+}
+
+/// The scorer implied by an estimator kind when none is given.
+public fn default_scoring(est, y) -> string {
+    // `est.kind()` is the class name ("Ridge"), not the family, so dispatch on
+    // `family()` — comparing the class name against "regressor" silently fell
+    // through to "accuracy" and scored regression models as 0.0.
+    // Pipeline and the search classes override `family()` to report the family
+    // of the estimator they wrap, so this stays correct for composites.
+    let fam = est.family();
+    if fam == "classifier" {
+        return "accuracy";
+    }
+    if fam == "regressor" {
+        return "r2";
+    }
+    if fam == "clusterer" {
+        return "silhouette";
+    }
+    return "accuracy";
+}
+
+// ---------------------------------------------------------------------------
+// 4. cross-validation
+// ---------------------------------------------------------------------------
+
+/// Fit on each training fold, score on each test fold; returns the score list.
+public fn cross_val_score(est, X, y = null, cv = 5, scoring = null,
+                          groups = null) -> list {
+    let Xa = core.check_X("cross_val_score", X);
+    let n = Xa.shape[0];
+    let folds = resolve_folds(cv, n, y, groups);
+    let sc = scoring;
+    if sc == null {
+        sc = default_scoring(est, y);
+    }
+    let out = list();
+    let f = 0;
+    while f < len(folds) {
+        let tr = folds[f]["train_index"];
+        let te = folds[f]["test_index"];
+        let Xtr = u.take_rows(Xa, tr);
+        let Xte = u.take_rows(Xa, te);
+        let cand = est.clone();
+        if y == null {
+            cand.fit(Xtr);
+            out.push(score_estimator(cand, Xte, null, sc));
+        } else {
+            let ya = core.to_1d(y, "cross_val_score");
+            let ytr = u.from_list(labels_at_list(ya, tr));
+            let yte = u.from_list(labels_at_list(ya, te));
+            cand.fit(Xtr, ytr);
+            out.push(score_estimator(cand, Xte, yte, sc));
+        }
+        f += 1;
+    }
+    return out;
+}
+
+/// Cross-validation returning both the scores and per-fold timings.
+public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
+                         groups = null) -> map {
+    let Xa = core.check_X("cross_validate", X);
+    let n = Xa.shape[0];
+    let folds = resolve_folds(cv, n, y, groups);
+    let sc = scoring;
+    if sc == null {
+        sc = default_scoring(est, y);
+    }
+    let scores = list();
+    let fit_times = list();
+    let score_times = list();
+    let sizes = list();
+    let f = 0;
+    while f < len(folds) {
+        let tr = folds[f]["train_index"];
+        let te = folds[f]["test_index"];
+        let Xtr = u.take_rows(Xa, tr);
+        let Xte = u.take_rows(Xa, te);
+        let cand = est.clone();
+        let t0 = now_ms();
+        if y == null {
+            cand.fit(Xtr);
+        } else {
+            let ya = core.to_1d(y, "cross_validate");
+            cand.fit(Xtr, u.from_list(labels_at_list(ya, tr)));
+        }
+        let t1 = now_ms();
+        if y == null {
+            scores.push(score_estimator(cand, Xte, null, sc));
+        } else {
+            let ya2 = core.to_1d(y, "cross_validate");
+            let yte = u.from_list(labels_at_list(ya2, te));
+            scores.push(score_estimator(cand, Xte, yte, sc));
+        }
+        let t2 = now_ms();
+        fit_times.push(t1 - t0);
+        score_times.push(t2 - t1);
+        sizes.push(len(tr));
+        f += 1;
+    }
+    return map(
+        "test_score", scores,
+        "mean", mean_of(scores),
+        "std", std_of(scores),
+        "fit_time", fit_times,
+        "score_time", score_times,
+        "train_size", sizes,
+        "scoring", sc
+    );
+}
+
+/// Out-of-fold predictions, useful for stacking and residual analysis.
+public fn cross_val_predict(est, X, y = null, cv = 5) {
+    let Xa = core.check_X("cross_val_predict", X);
+    let n = Xa.shape[0];
+    let folds = resolve_folds(cv, n, y, null);
+    let out = list();
+    let i = 0;
+    while i < n {
+        out.push(0.0);
+        i += 1;
+    }
+    let f = 0;
+    while f < len(folds) {
+        let tr = folds[f]["train_index"];
+        let te = folds[f]["test_index"];
+        let cand = est.clone();
+        if y == null {
+            cand.fit(u.take_rows(Xa, tr));
+        } else {
+            let ya = core.to_1d(y, "cross_val_predict");
+            cand.fit(u.take_rows(Xa, tr), u.from_list(labels_at_list(ya, tr)));
+        }
+        let p = cand.predict(u.take_rows(Xa, te));
+        let q = 0;
+        while q < len(te) {
+            out[te[q]] = p.data[q];
+            q += 1;
+        }
+        f += 1;
+    }
+    return u.from_list(out);
+}
+
+/// Normalise a `cv` argument into a list of fold maps.
+public fn resolve_folds(cv, n: int, y = null, groups = null) -> list {
+    if type_of(cv) == "int" {
+        let k = int(cv);
+        if y != null {
+            let ya = core.to_1d(y, "resolve_folds");
+            return StratifiedKFold(k, true, null).split(list_of_values(ya));
+        }
+        return KFold(k, true, null).split(n);
+    }
+    if type_of(cv) == "list" {
+        return cv;
+    }
+    // an iterator object
+    if groups != null {
+        return cv.split(groups);
+    }
+    if y != null {
+        let ya = core.to_1d(y, "resolve_folds");
+        return cv.split(list_of_values(ya));
+    }
+    return cv.split(n);
+}
+
+/// Arithmetic mean of a list of floats.
+public fn mean_of(xs: list) -> float {
+    if len(xs) == 0 {
+        return 0.0;
+    }
+    let s = 0.0;
+    let i = 0;
+    while i < len(xs) {
+        s += xs[i];
+        i += 1;
+    }
+    return s / float(len(xs));
+}
+
+/// Deterministic seed derived from an integer.
+public fn seed_for(i: int) -> int {
+    return (i * 7919 + 104729) % 2147483647;
+}
+
+/// Population standard deviation of a list of floats.
+public fn std_of(xs: list) -> float {
+    let n = len(xs);
+    if n < 2 {
+        return 0.0;
+    }
+    let m = mean_of(xs);
+    let s = 0.0;
+    let i = 0;
+    while i < n {
+        let dv = xs[i] - m;
+        s += dv * dv;
+        i += 1;
+    }
+    return sqrt(s / float(n));
+}
+
+// ---------------------------------------------------------------------------
+// 5. hyper-parameter search
+// ---------------------------------------------------------------------------
+
+/// Cartesian product of a parameter grid.
+public fn grid_combinations(grid: map) -> list {
+    let keys = grid.keys();
+    let out = list();
+    if len(keys) == 0 {
+        out.push(map());
+        return out;
+    }
+    let acc = list();
+    acc.push(map());
+    let ki = 0;
+    while ki < len(keys) {
+        let key = keys[ki];
+        let values = grid[key];
+        let nxt = list();
+        let a = 0;
+        while a < len(acc) {
+            let v = 0;
+            while v < len(values) {
+                let m = u.copy_map(acc[a]);
+                m[key] = values[v];
+                nxt.push(m);
+                v += 1;
+            }
+            a += 1;
+        }
+        acc = nxt;
+        ki += 1;
+    }
+    return acc;
+}
+
+/// Stable identifier for a parameter combination (keys *and* values).
+public fn param_key(m: map) -> string {
+    let ks = list();
+    for k in m {
+        ks.push(string(k));
+    }
+    ks = u.sort_strings(ks);
+    let out = "";
+    let i = 0;
+    while i < len(ks) {
+        if i > 0 {
+            out += "|";
+        }
+        out += ks[i] + "=" + string(m[ks[i]]);
+        i += 1;
+    }
+    return out;
+}
+
+/// Exhaustive search over a parameter grid.
+public class GridSearchCV extends BaseEstimator {
+    public let best_params_: map;
+    public let best_score_: float;
+    public let best_estimator_: any;
+    public let cv_results_: map;
+    public let n_candidates_: int;
+
+    fn new(estimator, param_grid: map, cv: int = 5, scoring = null,
+           refit: bool = true) {
+        self._init("search");
+        self._params = map(
+            "estimator", estimator,
+            "param_grid", param_grid,
+            "cv", cv,
+            "scoring", scoring,
+            "refit", refit
+        );
+        self.best_params_ = map();
+        self.best_score_ = -1.0e18;
+        self.best_estimator_ = null;
+        self.cv_results_ = map();
+        self.n_candidates_ = 0;
+    }
+
+    public fn fit(self, X, y = null, groups = null) {
+        let Xa = core.check_X("GridSearchCV.fit", X);
+        let combos = grid_combinations(self._params["param_grid"]);
+        let base = self._params["estimator"];
+        let cv = self._params["cv"];
+        let scoring = self._params["scoring"];
+        let results = list();
+        let best = null;
+        let best_score = -1.0e18;
+        let best_map = map();
+        let c = 0;
+        while c < len(combos) {
+            let combo = combos[c];
+            let cand = base.clone();
+            cand.set_params(combo);
+            let scores = cross_val_score(cand, Xa, y, cv, scoring, groups);
+            let mean = mean_of(scores);
+            results.push(map(
+                "params", combo,
+                "mean_test_score", mean,
+                "std_test_score", std_of(scores),
+                "split_scores", scores
+            ));
+            if mean > best_score {
+                best_score = mean;
+                best_map = combo;
+                best = cand;
+            }
+            c += 1;
+        }
+        self.cv_results_ = map("results", results);
+        self.best_score_ = best_score;
+        self.best_params_ = best_map;
+        self.n_candidates_ = len(combos);
+        if self._params["refit"] {
+            let fitted = base.clone();
+            fitted.set_params(best_map);
+            if y == null {
+                fitted.fit(Xa);
+            } else {
+                fitted.fit(Xa, y);
+            }
+            self.best_estimator_ = fitted;
+        }
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        return self.best_estimator_.predict(X);
+    }
+
+    public fn predict_proba(self, X) {
+        return self.best_estimator_.predict_proba(X);
+    }
+
+    public fn score(self, X, y) {
+        return self.best_estimator_.score(X, y);
+    }
+
+    /// A search object inherits the family of the estimator it wraps.
+    public fn family(self) -> string {
+        return self._params["estimator"].family();
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new GridSearchCV(null, map(), 5, null, true));
+    }
+}
+
+/// Random sampling from parameter distributions.
+public class RandomizedSearchCV extends BaseEstimator {
+    public let best_params_: map;
+    public let best_score_: float;
+    public let best_estimator_: any;
+    public let cv_results_: map;
+    public let n_candidates_: int;
+
+    fn new(estimator, param_distributions: map, n_iter: int = 10, cv: int = 5,
+           scoring = null, refit: bool = true, random_state = null) {
+        self._init("search");
+        self._params = map(
+            "estimator", estimator,
+            "param_distributions", param_distributions,
+            "n_iter", n_iter,
+            "cv", cv,
+            "scoring", scoring,
+            "refit", refit,
+            "random_state", random_state
+        );
+        self.best_params_ = map();
+        self.best_score_ = -1.0e18;
+        self.best_estimator_ = null;
+        self.cv_results_ = map();
+        self.n_candidates_ = 0;
+    }
+
+    public fn fit(self, X, y = null, groups = null) {
+        let Xa = core.check_X("RandomizedSearchCV.fit", X);
+        let dists = self._params["param_distributions"];
+        let keys = dists.keys();
+        let base = self._params["estimator"];
+        let n_iter = int(self._params["n_iter"]);
+        let rng = u.random_state(self._params["random_state"]);
+        let results = list();
+        let best = null;
+        let best_score = -1.0e18;
+        let best_map = map();
+        let c = 0;
+        while c < n_iter {
+            let combo = map();
+            let ki = 0;
+            while ki < len(keys) {
+                let key = keys[ki];
+                combo[key] = sample_param(dists[key], rng);
+                ki += 1;
+            }
+            let cand = base.clone();
+            cand.set_params(combo);
+            let scores = cross_val_score(cand, Xa, y, self._params["cv"], self._params["scoring"], groups);
+            let mean = mean_of(scores);
+            results.push(map(
+                "params", combo,
+                "mean_test_score", mean,
+                "std_test_score", std_of(scores),
+                "split_scores", scores
+            ));
+            if mean > best_score {
+                best_score = mean;
+                best_map = combo;
+                best = cand;
+            }
+            c += 1;
+        }
+        self.cv_results_ = map("results", results);
+        self.best_score_ = best_score;
+        self.best_params_ = best_map;
+        self.n_candidates_ = n_iter;
+        if self._params["refit"] {
+            let fitted = base.clone();
+            fitted.set_params(best_map);
+            if y == null {
+                fitted.fit(Xa);
+            } else {
+                fitted.fit(Xa, y);
+            }
+            self.best_estimator_ = fitted;
+        }
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        return self.best_estimator_.predict(X);
+    }
+
+    public fn predict_proba(self, X) {
+        return self.best_estimator_.predict_proba(X);
+    }
+
+    public fn score(self, X, y) {
+        return self.best_estimator_.score(X, y);
+    }
+
+    /// A search object inherits the family of the estimator it wraps.
+    public fn family(self) -> string {
+        return self._params["estimator"].family();
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new RandomizedSearchCV(null, map(), 10, 5, null, true, null));
+    }
+}
+
+/// Draw one value from a parameter distribution.
+///
+/// A distribution may be a plain list (uniform choice), a `map("low", ..,
+/// "high", ..)` for a continuous range, or a `map("low", .., "high", ..,
+/// "int", true)` for an integer range.
+public fn sample_param(spec, rng) {
+    if type_of(spec) == "list" {
+        let i = rng.randint(len(spec));
+        return spec[i];
+    }
+    if type_of(spec) == "map" {
+        let lo = spec["low"];
+        let hi = spec["high"];
+        if spec.has("int") {
+            if spec["int"] {
+                return int(rng.uniform(float(lo), float(hi) + 0.999999));
+            }
+        }
+        return rng.uniform(float(lo), float(hi));
+    }
+    return spec;
+}
+
+/// Successive halving: evaluate many candidates on a small budget, keep the best
+/// fraction, and grow the budget for the survivors.
+public class HalvingGridSearchCV extends BaseEstimator {
+    public let best_params_: map;
+    public let best_score_: float;
+    public let best_estimator_: any;
+    public let cv_results_: map;
+
+    fn new(estimator, param_grid: map, cv: int = 3, scoring = null,
+           factor: int = 3, min_resources: float = 0.3,
+           max_resources: float = 1.0, refit: bool = true,
+           random_state = null) {
+        self._init("search");
+        self._params = map(
+            "estimator", estimator,
+            "param_grid", param_grid,
+            "cv", cv,
+            "scoring", scoring,
+            "factor", factor,
+            "min_resources", min_resources,
+            "max_resources", max_resources,
+            "refit", refit,
+            "random_state", random_state
+        );
+        self.best_params_ = map();
+        self.best_score_ = -1.0e18;
+        self.best_estimator_ = null;
+        self.cv_results_ = map();
+    }
+
+    public fn fit(self, X, y = null, groups = null) {
+        let Xa = core.check_X("HalvingGridSearchCV.fit", X);
+        let n = Xa.shape[0];
+        let combos = grid_combinations(self._params["param_grid"]);
+        let base = self._params["estimator"];
+        let factor = int(self._params["factor"]);
+        if factor < 2 {
+            factor = 2;
+        }
+        let rng = u.random_state(self._params["random_state"]);
+        let frac = float(self._params["min_resources"]);
+        let maxfrac = float(self._params["max_resources"]);
+        let history = list();
+        let alive = combos;
+        let best_score = -1.0e18;
+        let best_map = map();
+        let round_no = 0;
+        while len(alive) > 1 {
+            let size = int(float(n) * frac);
+            if size < 10 {
+                size = n;
+                if size > 10 {
+                    size = 10;
+                }
+            }
+            if size > n {
+                size = n;
+            }
+            // a fixed subsample shared by all candidates of this round
+            let subset = rng.sample_indices(n, size);
+            let Xs = u.take_rows(Xa, subset);
+            let ys = null;
+            if y != null {
+                let ya = core.to_1d(y, "fit");
+                ys = u.from_list(labels_at_list(ya, subset));
+            }
+            let scored = list();
+            let c = 0;
+            while c < len(alive) {
+                let cand = base.clone();
+                cand.set_params(alive[c]);
+                let scores = cross_val_score(cand, Xs, ys, self._params["cv"], self._params["scoring"], null);
+                let mean = mean_of(scores);
+                scored.push(map("params", alive[c], "score", mean, "resources", size));
+                if mean > best_score {
+                    best_score = mean;
+                    best_map = alive[c];
+                }
+                c += 1;
+            }
+            history.push(map("round", round_no, "resources", size, "candidates", scored));
+            // keep the best 1/factor
+            let vals = list();
+            let i = 0;
+            while i < len(scored) {
+                vals.push(scored[i]["score"]);
+                i += 1;
+            }
+            let order = u.argsort_floats(vals, true);
+            let keep = len(alive) / factor;
+            if keep < 1 {
+                keep = 1;
+            }
+            let nxt = list();
+            let q = 0;
+            while q < keep and q < len(order) {
+                nxt.push(alive[order[q]]);
+                q += 1;
+            }
+            alive = nxt;
+            frac = frac * float(factor);
+            if frac > maxfrac {
+                frac = maxfrac;
+            }
+            round_no += 1;
+            if size >= n {
+                break;
+            }
+        }
+        if len(alive) == 1 {
+            let cand = base.clone();
+            cand.set_params(alive[0]);
+            let scores = cross_val_score(cand, Xa, y, self._params["cv"], self._params["scoring"], groups);
+            let mean = mean_of(scores);
+            if mean > best_score {
+                best_score = mean;
+                best_map = alive[0];
+            }
+        }
+        self.cv_results_ = map("rounds", history);
+        self.best_score_ = best_score;
+        self.best_params_ = best_map;
+        if self._params["refit"] {
+            let fitted = base.clone();
+            fitted.set_params(best_map);
+            if y == null {
+                fitted.fit(Xa);
+            } else {
+                fitted.fit(Xa, y);
+            }
+            self.best_estimator_ = fitted;
+        }
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        return self.best_estimator_.predict(X);
+    }
+
+    public fn score(self, X, y) {
+        return self.best_estimator_.score(X, y);
+    }
+
+    /// A search object inherits the family of the estimator it wraps.
+    public fn family(self) -> string {
+        return self._params["estimator"].family();
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new HalvingGridSearchCV(null, map(), 3, null, 3, 0.3, 1.0, true, null));
+    }
+}
+
+/// Sequential model-based search over continuous ranges.
+///
+/// A small random design is followed by expected-improvement-style proposals
+/// scored by a Gaussian-process surrogate. With a handful of parameters and a
+/// limited budget this is a genuine, if compact, Bayesian optimiser.
+public class BayesianSearchCV extends BaseEstimator {
+    public let best_params_: map;
+    public let best_score_: float;
+    public let best_estimator_: any;
+    public let history_: list;
+
+    fn new(estimator, search_space: map, n_iter: int = 20, cv: int = 3,
+           scoring = null, n_random: int = 5, refit: bool = true,
+           random_state = null) {
+        self._init("search");
+        self._params = map(
+            "estimator", estimator,
+            "search_space", search_space,
+            "n_iter", n_iter,
+            "cv", cv,
+            "scoring", scoring,
+            "n_random", n_random,
+            "refit", refit,
+            "random_state", random_state
+        );
+        self.best_params_ = map();
+        self.best_score_ = -1.0e18;
+        self.best_estimator_ = null;
+        self.history_ = list();
+    }
+
+    public fn fit(self, X, y = null, groups = null) {
+        let Xa = core.check_X("BayesianSearchCV.fit", X);
+        let space = self._params["search_space"];
+        let keys = space.keys();
+        let base = self._params["estimator"];
+        let rng = u.random_state(self._params["random_state"]);
+        let n_iter = int(self._params["n_iter"]);
+        let n_rand = int(self._params["n_random"]);
+        let seen = map();
+        let xs = list();      // list of numeric vectors
+        let ys = list();      // scores
+        let combos = list();
+        let best_score = -1.0e18;
+        let best_map = map();
+        let t = 0;
+        let total = n_rand + n_iter;
+        while t < total {
+            let combo = map();
+            if t < n_rand or len(xs) < 3 {
+                // random design
+                let ki = 0;
+                while ki < len(keys) {
+                    combo[keys[ki]] = sample_param(space[keys[ki]], rng);
+                    ki += 1;
+                }
+            } else {
+                // propose from the surrogate
+                combo = propose_bayes(space, keys, xs, ys, rng);
+            }
+            let key = param_key(combo);
+            if seen.has(key) {
+                t += 1;
+                continue;
+            }
+            seen[key] = true;
+            let cand = base.clone();
+            cand.set_params(combo);
+            let scores = cross_val_score(cand, Xa, y, self._params["cv"], self._params["scoring"], groups);
+            let mean = mean_of(scores);
+            xs.push(vectorise(combo, keys));
+            ys.push(mean);
+            combos.push(combo);
+            self.history_.push(map("params", combo, "score", mean));
+            if mean > best_score {
+                best_score = mean;
+                best_map = combo;
+            }
+            t += 1;
+        }
+        self.best_score_ = best_score;
+        self.best_params_ = best_map;
+        if self._params["refit"] {
+            let fitted = base.clone();
+            fitted.set_params(best_map);
+            if y == null {
+                fitted.fit(Xa);
+            } else {
+                fitted.fit(Xa, y);
+            }
+            self.best_estimator_ = fitted;
+        }
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        return self.best_estimator_.predict(X);
+    }
+
+    public fn score(self, X, y) {
+        return self.best_estimator_.score(X, y);
+    }
+
+    /// A search object inherits the family of the estimator it wraps.
+    public fn family(self) -> string {
+        return self._params["estimator"].family();
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new BayesianSearchCV(null, map(), 20, 3, null, 5, true, null));
+    }
+}
+
+/// Numeric encoding of a parameter combination (numeric ranges only).
+public fn vectorise(combo: map, keys: list) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(keys) {
+        let v = combo[keys[i]];
+        if type_of(v) == "string" {
+            out.push(float(len(v)));
+        } else {
+            out.push(float(v));
+        }
+        i += 1;
+    }
+    return out;
+}
+
+/// Propose the next point by maximising an expected-improvement proxy over a
+/// random candidate pool scored by a squared-exponential kernel regressor.
+public fn propose_bayes(space: map, keys: list, xs: list, ys: list, rng) -> map {
+    let dim = len(keys);
+    let pool = 200;
+    let best_y = -1.0e18;
+    let i = 0;
+    while i < len(ys) {
+        if ys[i] > best_y {
+            best_y = ys[i];
+        }
+        i += 1;
+    }
+    let best_c = null;
+    let best_ei = -1.0e18;
+    let p = 0;
+    while p < pool {
+        let combo = map();
+        let vec = list();
+        let ki = 0;
+        while ki < len(keys) {
+            let v = sample_param(space[keys[ki]], rng);
+            combo[keys[ki]] = v;
+            vec.push(float(v));
+            ki += 1;
+        }
+        let mu = gp_predict(xs, ys, vec);
+        let sigma = gp_sigma(xs, vec);
+        let improvement = mu - best_y - 0.01;
+        let ei = improvement * sigma;
+        if sigma > 0.0 {
+            ei = improvement * sigma + sigma * sigma * 0.5;
+        }
+        if ei > best_ei {
+            best_ei = ei;
+            best_c = combo;
+        }
+        p += 1;
+    }
+    return best_c;
+}
+
+/// Kernel-weighted mean prediction.
+public fn gp_predict(xs: list, ys: list, vec: list) -> float {
+    let num = 0.0;
+    let den = 0.0;
+    let i = 0;
+    while i < len(xs) {
+        let w = exp(-0.5 * dist2(xs[i], vec));
+        num += w * ys[i];
+        den += w;
+        i += 1;
+    }
+    if den <= 0.0 {
+        return mean_of(ys);
+    }
+    return num / den;
+}
+
+/// Kernel-weighted predictive standard deviation.
+public fn gp_sigma(xs: list, vec: list) -> float {
+    let num = 0.0;
+    let den = 0.0;
+    let i = 0;
+    while i < len(xs) {
+        let w = exp(-0.5 * dist2(xs[i], vec));
+        num += w * dist2(xs[i], vec);
+        den += w;
+        i += 1;
+    }
+    if den <= 0.0 {
+        return 1.0;
+    }
+    return sqrt(num / den + 1.0e-9);
+}
+
+/// Squared Euclidean distance between two vectors.
+public fn dist2(a: list, b: list) -> float {
+    let s = 0.0;
+    let i = 0;
+    while i < len(a) {
+        let dv = a[i] - b[i];
+        s += dv * dv;
+        i += 1;
+    }
+    return s;
+}
+
+// ---------------------------------------------------------------------------
+// 6. diagnostics
+// ---------------------------------------------------------------------------
+
+/// Training and validation scores as the training set grows.
+public fn learning_curve(est, X, y = null, cv: int = 5,
+                         train_sizes = null, scoring = null) -> map {
+    let Xa = core.check_X("learning_curve", X);
+    let n = Xa.shape[0];
+    let sc = scoring;
+    if sc == null {
+        sc = default_scoring(est, y);
+    }
+    let sizes = train_sizes;
+    if sizes == null {
+        sizes = list();
+        let f = 0.1;
+        while f <= 1.0 {
+            let s = int(float(n) * f);
+            if s >= 2 {
+                sizes.push(s);
+            }
+            f += 0.1;
+        }
+    }
+    let train_mean = list();
+    let test_mean = list();
+    let train_std = list();
+    let test_std = list();
+    let s2 = 0;
+    while s2 < len(sizes) {
+        let want = int(sizes[s2]);
+        if want > n {
+            want = n;
+        }
+        // draw folds inside a random subsample of the requested size
+        let rng = u.random_state(seed_for(s2));
+        let sub = rng.sample_indices(n, want);
+        let Xs = u.take_rows(Xa, sub);
+        let ys = null;
+        if y != null {
+            let ya = core.to_1d(y, "learning_curve");
+            ys = u.from_list(labels_at_list(ya, sub));
+        }
+        let f2 = resolve_folds(cv, want, ys, null);
+        let trs = list();
+        let tes = list();
+        let k = 0;
+        while k < len(f2) {
+            let tr = f2[k]["train_index"];
+            let te = f2[k]["test_index"];
+            let cand = est.clone();
+            if ys == null {
+                cand.fit(u.take_rows(Xs, tr));
+                trs.push(score_estimator(cand, u.take_rows(Xs, tr), null, sc));
+                tes.push(score_estimator(cand, u.take_rows(Xs, te), null, sc));
+            } else {
+                cand.fit(u.take_rows(Xs, tr), u.from_list(labels_at_list(ys, tr)));
+                trs.push(score_estimator(cand, u.take_rows(Xs, tr), u.from_list(labels_at_list(ys, tr)), sc));
+                tes.push(score_estimator(cand, u.take_rows(Xs, te), u.from_list(labels_at_list(ys, te)), sc));
+            }
+            k += 1;
+        }
+        train_mean.push(mean_of(trs));
+        test_mean.push(mean_of(tes));
+        train_std.push(std_of(trs));
+        test_std.push(std_of(tes));
+        s2 += 1;
+    }
+    return map(
+        "train_sizes", sizes,
+        "train_score_mean", train_mean,
+        "train_score_std", train_std,
+        "test_score_mean", test_mean,
+        "test_score_std", test_std,
+        "scoring", sc
+    );
+}
+
+/// Score as a function of one hyper-parameter.
+public fn validation_curve(est, X, y, param_name: string, param_range: list,
+                           cv: int = 5, scoring = null) -> map {
+    let Xa = core.check_X("validation_curve", X);
+    let train_mean = list();
+    let test_mean = list();
+    let i = 0;
+    while i < len(param_range) {
+        let cand = est.clone();
+        let m = map();
+        m[param_name] = param_range[i];
+        cand.set_params(m);
+        let scores = cross_val_score(cand, Xa, y, cv, scoring, null);
+        test_mean.push(mean_of(scores));
+        // training score on the full data for reference
+        let fitted = est.clone();
+        fitted.set_params(m);
+        fitted.fit(Xa, y);
+        let sc = scoring;
+        if sc == null {
+            sc = default_scoring(fitted, y);
+        }
+        train_mean.push(score_estimator(fitted, Xa, y, sc));
+        i += 1;
+    }
+    return map(
+        "param_name", param_name,
+        "param_range", param_range,
+        "train_score", train_mean,
+        "test_score", test_mean
+    );
+}
+
+/// Cross-validated comparison of several estimators on the same folds.
+public fn compare_models(estimators: list, X, y = null, cv: int = 5,
+                         scoring = null) -> list {
+    let Xa = core.check_X("compare_models", X);
+    let out = list();
+    let i = 0;
+    while i < len(estimators) {
+        let pair = estimators[i];
+        let est = pair[1];
+        let scores = cross_val_score(est, Xa, y, cv, scoring, null);
+        out.push(map(
+            "name", pair[0],
+            "mean", mean_of(scores),
+            "std", std_of(scores),
+            "scores", scores
+        ));
+        i += 1;
+    }
+    return out;
+}
+
+/// Nested cross-validation: the inner loop tunes, the outer loop estimates the
+/// generalisation error of the whole tuning procedure.
+public fn nested_cross_validate(search, X, y, outer_cv: int = 5,
+                                inner_cv: int = 3, scoring = null) -> map {
+    let Xa = core.check_X("nested_cross_validate", X);
+    let n = Xa.shape[0];
+    let folds = resolve_folds(outer_cv, n, y, null);
+    let scores = list();
+    let best = list();
+    let ya = core.to_1d(y, "nested_cross_validate");
+    let f = 0;
+    while f < len(folds) {
+        let tr = folds[f]["train_index"];
+        let te = folds[f]["test_index"];
+        let inner = search.clone();
+        inner.set_params(map("cv", inner_cv));
+        inner.fit(u.take_rows(Xa, tr), u.from_list(labels_at_list(ya, tr)));
+        let sc = scoring;
+        if sc == null {
+            sc = default_scoring(inner.best_estimator_, y);
+        }
+        scores.push(score_estimator(inner.best_estimator_,
+                                    u.take_rows(Xa, te),
+                                    u.from_list(labels_at_list(ya, te)), sc));
+        best.push(inner.best_params_);
+        f += 1;
+    }
+    return map(
+        "scores", scores,
+        "mean", mean_of(scores),
+        "std", std_of(scores),
+        "best_params", best
+    );
+}

@@ -1,0 +1,269 @@
+# Limitations
+
+Everything in this document is a real constraint of the current implementation.
+None of it is a to-do list disguised as a caveat; each item describes behaviour
+you can observe today.
+
+- [Runtime and performance](#runtime-and-performance)
+- [The transformer is toy scale](#the-transformer-is-toy-scale)
+- [Approximations](#approximations)
+- [Statistical caveats](#statistical-caveats)
+- [Persistence](#persistence)
+- [What is not implemented](#what-is-not-implemented)
+- [Maintenance hazards](#maintenance-hazards)
+- [Determinism and safety](#determinism-and-safety)
+- [How far the tests go](#how-far-the-tests-go)
+
+## Runtime and performance
+
+`ml` runs on the Spid3r interpreter. There is no BLAS, no vectorised NumPy-style
+dispatch, and no parallelism — every inner loop is a `while` over a flat float
+list. The consequences are visible and large:
+
+| Operation | Cost | Measured |
+|---|---|---|
+| `Ridge` fit, 2000×8 | `O(n·d²)` | 81 ms |
+| `PCA(3)` fit, 2000×8 | `O(n·d²)` | 363 ms |
+| `DecisionTreeRegressor` fit, 2000×8 | `O(n·d·log n)` | 973 ms |
+| `KNeighborsRegressor` predict, 2000×8 | `O(n_train · n_test · d)` | 87 000 ms |
+| `RandomForestRegressor(25)`, 800×6 | 25 trees | 8 700 ms |
+| `AgglomerativeClustering(k=5)`, 600×2 | `O(n³)` naive | 7 500 ms |
+
+The full table is in [`benchmarks/results.md`](../benchmarks/results.md).
+
+Practical reading: **anything above a few thousand rows with an `O(n²)` or
+`O(n³)` step is slow.** k-NN, DBSCAN, OPTICS, mean shift, spectral clustering,
+agglomerative clustering, MMD-based kernels, `silhouette_score` and
+`permutation_importance` all fall into that class. They are correct; they are not
+fast. For larger data, use a model whose cost is linear in `n` — ridge, logistic
+regression, SGD, a single tree, or histogram boosting.
+
+There is no `n_jobs`. Nothing runs concurrently. Nothing is cached between calls
+except where a `Pipeline` is given a `memory` map.
+
+## The transformer is toy scale
+
+`neural.mt` implements a decoder-only transformer properly — multi-head causal
+attention, pre-norm blocks, weight-tied output, Adam — but the interpreter caps
+what is usable. Measured throughput is roughly **1.1 million multiply-adds per
+second**, and a forward *and* backward pass costs a multiple of that per token.
+
+| what | consequence |
+|---|---|
+| `d_model=16`, 1 block, `max_len=24` | about 0.25 s per optimisation step |
+| `d_model=32`, 2 blocks, `max_len=32` (the defaults) | minutes per hundred steps |
+| attention memory | `O(T² · heads)` per layer — doubling `max_len` quadruples it |
+| `generate` | no KV cache: each new token re-runs a full `max_len`-position forward pass, so sampling is `O(n_tokens · max_len²)` |
+
+The shipped example is a 12-dimensional, 160-step model that learns the shape of
+a 200-character corpus in about a minute. It reproduces that corpus's phrasing.
+**It does not write English, and no configuration of this module will.**
+
+Also absent, deliberately or for lack of an autograd:
+
+- no dropout, weight decay, learning-rate schedule or gradient accumulation;
+- no byte-pair tokenisation — `CharTokenizer` is character level, so the
+  vocabulary is the corpus alphabet;
+- no checkpointing, mixed precision, batching across sequences, or beam search;
+- no persistence: `GPT` is **not** in `default_registry()`, so `save_model`
+  refuses it. There is no serialised form of the weights or the vocabulary yet.
+
+The gradient check in `tests/test_neural.mt` verifies all 960 parameters of a
+tiny model to `1e-6`. That check is not free — it costs two forward passes per
+parameter — so it is a test-scale guarantee, not something you can run on a model
+large enough to be interesting.
+
+## Approximations
+
+These are deliberate, documented trade-offs rather than bugs:
+
+| Component | Approximation | What you lose |
+|---|---|---|
+| `HistGradientBoosting*` | splits only on histogram bin boundaries (`max_bins`) | exact optimal cut points; accuracy difference is usually small |
+| `MiniBatchKMeans` | small-batch streaming centre update | slightly worse inertia than full Lloyd; run-to-run variation if the seed is `null` |
+| `SparsePCA` | elastic-net formulation | the true sparse-PCA optimum; components are not orthogonal |
+| `HDBSCAN` | tree built from a core-distance-pruned minimum spanning tree | exact hierarchy in pathological geometries |
+| `BIRCH` | flat clustering-feature tree (no branching factor) | exact only when all CFs fit in one leaf |
+| `RANSACRegressor` | random subsets, best-of-`max_trials` | any guarantee of the global optimum |
+| `TheilSenRegressor` | subsampled point pairs when `n` is large | the exact repeated median |
+| `IterativeImputer` | round-robin ridge to a fixed point | a joint maximum-likelihood imputation |
+| `RandomProjection` | Johnson–Lindenstrauss embedding | distances are preserved only in expectation |
+| `CalibratedClassifierCV` | Platt scaling on `cv` out-of-fold predictions | calibration quality on very small data |
+| `shap_values` (sampled regime) | `n_samples · d` permutation samples | the exact Shapley value; the estimate is unbiased, not exact |
+| `lime_explain` | local weighted ridge on perturbed samples | stability — rerun with a different seed and the weights move |
+
+`shap_values` switches to **exact** enumeration whenever `d ≤ max_features`
+(default 10), so the sampled regime only applies to genuinely wide inputs.
+
+## Statistical caveats
+
+These are properties of the methods themselves. They are not fixable in code,
+only in how you use it.
+
+**`TargetEncoder` leaks by construction.** It replaces a category with the mean
+target of that category in the training data. Fitted on the full dataset and then
+evaluated on a hold-out split, it will report a score that is too high. Fit it
+inside a cross-validation fold — which is exactly what happens when it is a
+`Pipeline` step and the pipeline is passed to `cross_val_score` or
+`GridSearchCV`. The test suite checks the pipeline path, not the leaky one.
+
+**Impurity importance is biased toward high-cardinality features.** A feature
+with many distinct values offers more split points and therefore more chances to
+reduce impurity by luck. `permutation_importance` is the safer default for
+deciding what matters.
+
+**Permutation importance splits credit between correlated features.** If two
+columns carry the same signal, permuting either one alone leaves the other
+available, so both can look unimportant. Dropping them together is the honest
+test.
+
+**Partial dependence assumes feature independence.** Sweeping `x0` over its
+marginal range and averaging predictions evaluates combinations of `x0` and the
+other features that may never occur in the data. When features are strongly
+correlated, the PDP is extrapolating.
+
+**LIME is not stable.** The explanation depends on the perturbation distribution,
+the kernel width, and the random seed. Two runs on the same row with different
+seeds can disagree in sign for a weak feature. `compare_local_methods` exists
+precisely so you can see SHAP, LIME and the linear contribution disagree before
+you trust any one of them.
+
+**`silhouette_score` is `O(n²)` in both time and memory.** It is fine on a few
+thousand rows and unusable beyond that. `davies_bouldin_score` and
+`calinski_harabasz_score` are `O(n·k)` and are the practical choice on larger
+data.
+
+**Density-based detectors are fixture-sensitive.** On the radial-ring fixture in
+`tests/test_anom.mt`, `IsolationForest`, `LocalOutlierFactor`, `OneClassSVM`,
+`EllipticEnvelope`, `MahalanobisDetector` and `KNNOutlierDetector` recover all
+10 planted outliers; `HBOS` recovers 8, and `COPOD` / `ECOD` recover 7. That is
+expected behaviour for methods that assume feature independence (`HBOS`) or
+estimate marginals from a small sample (`COPOD`, `ECOD`), and the test asserts
+the achieved rate rather than pretending it is 10.
+
+**`class_weight` is not universal.** In the classification module it is honoured
+by `LogisticRegression`, `RidgeClassifier`, `Perceptron`, `SGDClassifier`,
+`DecisionTreeClassifier`, `RandomForestClassifier`, `ExtraTreesClassifier`,
+`SVC`, `LinearSVC` and `KernelSVM`. Every other estimator has no such parameter,
+so passing one throws rather than being silently ignored. No regressor accepts
+`class_weight`; use `sample_weight` there.
+
+## Persistence
+
+**The checksum is not a signature.** It is a rolling 31-bit hash over the payload
+lines. It detects truncation and accidental corruption. It does **not** defend
+against a deliberately crafted file — anyone can recompute the hash.
+
+**What actually prevents code execution is the format.** The payload is a
+code-free tag stream: an `O` record is a class name plus a parameter map plus a
+state map. Loading looks the name up in a fixed registry of 125 zero-argument
+factories. An unknown class name is a hard error that says nothing from the file
+is executed. There is no `eval`, no import, no callable in the payload.
+
+**Closures cannot be serialised.** `FunctionTransformer` and
+`LambdaTransformer` hold a function value. `get_state` on them throws explicitly
+rather than writing a file that cannot be loaded. A pipeline containing one
+cannot be saved.
+
+**The format is versioned but not forward-compatible.** `format_version` is
+checked; a file written by a newer format is rejected rather than guessed at.
+Within version 1, a file is portable across machines, because the payload is
+plain ASCII with `\n` line endings and no endianness-dependent fields.
+
+**Restoring relies on the class name existing in the registry.** Adding a new
+estimator means adding a factory to `default_registry()`, otherwise its saved
+files cannot be loaded.
+
+## What is not implemented
+
+| Missing | Consequence |
+|---|---|
+| Sparse matrices | dense only; a one-hot encoding of a high-cardinality column becomes a very large dense matrix |
+| Dataframes / named columns | everything is an `NDArray`; column names exist only as the output of `get_feature_names_out()` and as the optional `feature_names` argument to `feature_importance` and `permutation_importance` — nothing is attached to a fitted model |
+| `warm_start` | refitting always starts from scratch (except `IncrementalPCA` and the SGD family, which are incremental by design) |
+| Parallelism / `n_jobs` | single-threaded throughout |
+| GPU | none |
+| Online learning beyond SGD / `MiniBatchKMeans` / `IncrementalPCA` | batch fits only |
+| Multi-label metrics | `MultiOutputClassifier` produces independent predictions, but the metrics are single-label |
+| ONNX / PMML export | only the native text format |
+| `sample_weight` on every estimator | supported where it is statistically meaningful; check `get_params()` |
+| Automatic hyper-parameter defaults tuned for real data | defaults are reasonable starting points, not tuned values |
+
+## Maintenance hazards
+
+**Construct with `ClassName(args)`, never `new ClassName(args)`.** Spid3r's `new`
+binds only the members declared on the class itself; the inherited chain is not
+linked. An estimator built with `new` therefore has no `kind()`, `family()`,
+`is_fitted()`, `get_params()`, `set_params()`, `clone()` or `fit_transform()`,
+and the failure surfaces as `class 'Ridge' has no method 'kind'` at the first
+inherited call — far from the construction site. Every example and test in this
+package uses the bare form. `new` remains correct for classes with no base, such
+as `new NDArray(shape, data, dtype)`.
+
+**The 153-field block on `BaseEstimator` is generated, not derived.** Spid3r has
+no reflection, so `get_state` / `set_state` can only reach attributes that are
+declared. Adding an estimator with a new fitted attribute (say `loadings_`) means:
+
+1. declaring `public let loadings_: any;` on `BaseEstimator`, and
+2. adding the guarded read to `get_state` and the guarded write to `set_state`.
+
+Skip either step and the attribute silently disappears on save/reload — the
+model reloads, predicts, and gives a *different* answer. `tests/test_pers.mt`
+catches this for the models it covers; it cannot catch a model nobody tested.
+
+**Duplicate field declarations are a hard error.** A field may be declared only
+once per class, which is why the generated block excludes `n_features_in_`,
+`n_iter_` and `converged_` — those are declared directly.
+
+**`src/lib.mt` and `documentation/api.md` are generated.** Editing them by hand
+is wasted work: the next `python tools/gen_facade.py` or
+`python tools/gen_docs.py` overwrites them. Edit the modules and regenerate.
+
+## Determinism and safety
+
+- `random_state=null` seeds from the clock. Two runs of the same script differ.
+  Pass an integer for reproducible results; every example in `examples/` does.
+- Estimators are **mutable** and not thread-safe. Two threads calling `fit` on
+  the same instance will corrupt each other's state. Clone per thread.
+- `fit` mutates in place and returns `self`, so `model.fit(X, y).predict(X)`
+  works — but a failed `fit` may leave partial state behind. It does not reset
+  `_fitted` to `false` on failure, so an estimator that was fitted once and then
+  re-fitted with bad input keeps its *previous* fitted attributes.
+- `Pipeline` with `memory=null` (the default) does not cache anything. Passing a
+  shared `map()` enables caching; the cache key includes the block's content
+  hash, so mutating the data between fits invalidates it.
+
+## How far the tests go
+
+`tests/` contains 17 suites and ~2 300 lines. They are a hybrid:
+
+**Smoke coverage.** Each suite drives every public entry point of its module with
+real data and prints the result. A pass means nothing threw and the printed
+values are plausible — not that each number was checked against a reference. This
+is the bulk of the suite, and it is the reason a broken estimator is caught
+immediately: an exception fails the run.
+
+**Asserted invariants.** Where a property is load-bearing, the suite asserts it
+with `check` / `check_near` and a `throw` on failure:
+
+- the estimator protocol (`n_features_in_` set, `predict` returns `(n,)`,
+  `predict_proba` rows sum to 1, `clone` is unfitted and independent)
+- validation error paths (unfitted estimator, feature mismatch, unknown
+  parameter, ragged input, NaN where it is not allowed)
+- SHAP additivity, in the exact and the tree regimes: `base + Σφ == prediction`
+  to `1e-9`
+- PCA inverse-transform round-trips
+- persistence round-trips are bit-identical for nine model families
+- `save_model` refuses a class the registry cannot rebuild
+- `scoring=null` dispatches on the estimator family (a regression model must be
+  scored with R², not accuracy)
+- a fitted search object reports `is_fitted() == true` and inherits the family of
+  the estimator it wraps
+- every gradient of a tiny transformer matches a central finite difference to
+  `1e-6` (960 parameters checked, `tests/test_neural.mt`)
+- reproducible seeds give identical results
+
+They do **not** verify parity with scikit-learn. A few algorithms will produce
+different numbers than scikit-learn on the same data — different SMO ordering,
+different k-means++ seeding, different tie-breaking — and the tests assert the
+behaviour `ml` guarantees, not the behaviour another library happens to produce.

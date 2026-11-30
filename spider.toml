@@ -1,0 +1,15 @@
+[package]
+name = "ml"
+version = "0.1.0"
+entry = "src/lib.mt"
+description = "SPID3R ML — a Scikit-learn-inspired machine learning framework for Spid3r: preprocessing, regression, classification, clustering, ensembles, decomposition, feature engineering, model selection, metrics, anomaly detection, pipelines, explainability and persistence, built on landlord."
+license = "MIT"
+spid3r = ">=1.0.0"
+categories = ["ml", "data", "science", "statistics"]
+targets = ["windows", "linux", "macos"]
+
+[bin]
+ml = "src/cli.mt"
+
+[dependencies]
+landlord = { version = ">=0.4.0" }

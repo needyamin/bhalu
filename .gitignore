@@ -1,0 +1,21 @@
+# Model files written by the tests, examples and the `ml` CLI.
+# They are outputs, not sources — regenerate with
+#   spid3r run examples/04_full_workflow.mt
+#   spid3r run src/cli.mt selftest
+*.model
+
+# Python tooling
+__pycache__/
+*.pyc
+
+# Spid3r build / cache directories
+.spid3r/
+dist/
+target/
+
+# Local assistant state — workspace notes and memory, not package content
+.workbuddy-ai/
+
+# Scratch files from previewing generated HTML
+*.preview.html
+.preview/
