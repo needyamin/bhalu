@@ -12,4 +12,6 @@ targets = ["windows", "linux", "macos"]
 bhalu = "src/cli.mt"
 
 [dependencies]
-landlord = { version = ">=0.4.0" }
+# Caret, not ">=": landlord is pre-1.0, so ^0.4.0 means "0.4.x and nothing else".
+# ">=0.4.0" would let a breaking 0.5.0 be pulled into every install of bhalu.
+landlord = { version = "^0.4.0" }
