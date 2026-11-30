@@ -88,7 +88,7 @@ which is why every module can be imported on its own.
 | `explain.mt` | 1029 | 0 | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
 | `persistence.mt` | 846 | 0 | versioned, checksummed, code-free text format |
 | `neural.mt` | 1021 | 4 | character tokeniser, causal self-attention with a hand-written backward pass, transformer block, `GPT` |
-| `plot.mt` | 2748 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
+| `plot.mt` | 2805 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
 | `lib.mt` | 1133 | 0 | generated facade |
 
 `metrics`, `explain` and `persistence` are pure function modules — they have no

@@ -104,9 +104,117 @@ fn inside(svg: string, w: int, who: string) {
           " checked, " + string(bad) + " outside)");
 }
 
+/// Index of `needle` in `hay` at or after `start`, or -1.
+fn find_from(hay: string, needle: string, start: int) -> int {
+    let m = len(needle);
+    let i = start;
+    while i + m <= len(hay) {
+        let hit = true;
+        let k = 0;
+        while k < m {
+            if hay[i + k] != needle[k] {
+                hit = false;
+                k = m;
+            } else {
+                k += 1;
+            }
+        }
+        if hit {
+            return i;
+        }
+        i += 1;
+    }
+    return -1;
+}
+
+/// The attribute text of every `<tag ...>` element, in document order.
+fn attrs_of(svg: string, tag: string) -> list {
+    let out = list();
+    let open = "<" + tag + " ";
+    let i = find_from(svg, open, 0);
+    while i >= 0 {
+        let j = i + len(open);
+        let buf = "";
+        while j < len(svg) and svg[j] != ">" {
+            buf = buf + svg[j];
+            j += 1;
+        }
+        out.push(buf);
+        i = find_from(svg, open, j);
+    }
+    return out;
+}
+
+/// Value of numeric attribute `name` in an attribute string, or -1 when absent.
+fn attr_of(tag: string, name: string) -> float {
+    let key = " " + name + "=\"";
+    let i = find_from(tag, key, 0);
+    if i < 0 {
+        return -1.0;
+    }
+    let j = i + len(key);
+    let buf = "";
+    while j < len(tag) and tag[j] != "\"" {
+        buf = buf + tag[j];
+        j += 1;
+    }
+    return float(buf);
+}
+
+/// Raw string value of attribute `name` in an attribute string, or "".
+fn attr_text(tag: string, name: string) -> string {
+    let key = " " + name + "=\"";
+    let i = find_from(tag, key, 0);
+    if i < 0 {
+        return "";
+    }
+    let j = i + len(key);
+    let buf = "";
+    while j < len(tag) and tag[j] != "\"" {
+        buf = buf + tag[j];
+        j += 1;
+    }
+    return buf;
+}
+
+/// Every number appearing in a string, in order (handles a leading minus).
+fn numbers(s: string) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(s) {
+        let neg = false;
+        if s[i] == "-" {
+            neg = true;
+            i += 1;
+        }
+        let buf = "";
+        let scanning = true;
+        while i < len(s) and scanning {
+            let c = s[i];
+            let ok = c == "0" or c == "1" or c == "2" or c == "3" or c == "4" or
+                     c == "5" or c == "6" or c == "7" or c == "8" or c == "9" or c == ".";
+            if ok {
+                buf = buf + c;
+                i += 1;
+            } else {
+                scanning = false;
+            }
+        }
+        if len(buf) > 0 {
+            let v = float(buf);
+            if neg {
+                v = -v;
+            }
+            out.push(v);
+        } else if not neg {
+            i += 1;
+        }
+    }
+    return out;
+}
+
 fn main() {
-    println("plot — structural checks");
-    println("");
+    println("plot — structural checks");    println("");
 
     // ---- scales ----------------------------------------------------------
     let s = LinearScale(0.0, 10.0, 100.0, 300.0);
@@ -347,6 +455,60 @@ fn main() {
     let rback = read_file(rpath);
     check(not rback.is_err(), "report: file is readable");
     check(len(rback.unwrap()) > 2000, "report: file has content");
+
+    // ---- regressions ------------------------------------------------------
+    // The histogram bins its bars and its density curve over the same range
+    // the y limit was derived from. When they disagreed the curve rose above
+    // the tallest bar and was clipped by the panel.
+    let dvals = list();
+    let di = 0;
+    while di < 80 {
+        dvals.push(float((di * 17) % 13) - 6.0);
+        di += 1;
+    }
+    let dh = P.plot_hist(dvals, map("bins", 12, "density", true));
+    well_formed(dh, "hist+density");
+    inside(dh, 720, "hist+density");
+    let top_bar = 1.0e9;
+    let rects = attrs_of(dh, "rect");
+    let ri = 0;
+    while ri < len(rects) {
+        let rw = attr_of(rects[ri], "width");
+        let ry = attr_of(rects[ri], "y");
+        // the background rect covers the whole canvas; bars are narrower
+        if rw > 0.0 and rw < 700.0 and ry < top_bar {
+            top_bar = ry;
+        }
+        ri += 1;
+    }
+    let curves = attrs_of(dh, "polyline");
+    check(len(curves) >= 1, "hist+density: draws a density curve");
+    let top_curve = 1.0e9;
+    let ci = 0;
+    while ci < len(curves) {
+        let pts = numbers(attr_text(curves[ci], "points"));
+        let pi = 1;
+        while pi < len(pts) {
+            if pts[pi] < top_curve {
+                top_curve = pts[pi];
+            }
+            pi += 2;
+        }
+        ci += 1;
+    }
+    check(top_bar < 1.0e9, "hist+density: draws bars");
+    check(top_curve >= top_bar - 0.5,
+          "hist+density: the curve does not rise above the tallest bar");
+
+    // The horizontal bar chart used to draw no x ticks at all, so the bars
+    // had no readable magnitude.
+    let imp2 = P.plot_importance(list("alpha", "beta", "gamma"), list(0.52, 0.25, 0.23));
+    well_formed(imp2, "importance");
+    inside(imp2, 720, "importance");
+    check(has(imp2, ">0.0</text>"), "importance: the x axis starts at zero");
+    check(has(imp2, ">0.2</text>"), "importance: the x axis has interior ticks");
+    check(has(imp2, "alpha") and has(imp2, "gamma"), "importance: keeps the feature names");
+    check(has(imp2, "0.520"), "importance: labels each bar with its value");
 
     // ---- cleanup ---------------------------------------------------------
     check(true, "done");

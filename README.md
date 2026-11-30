@@ -296,7 +296,7 @@ python tools/run_tests.py reg pipe  # name filters
 python tools/run_tests.py -v        # verbose
 ```
 
-18 suites, 70 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 230 structural checks on the generated SVG, and reproducible seeding.
+18 suites, 70 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
 
 ```bash
 spid3r run benchmarks/run_benchmarks.mt   # Markdown table of fit/predict times

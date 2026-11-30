@@ -84,6 +84,11 @@ large enough to be interesting.
 - tick labels longer than ~8 characters on a narrow axis can still collide; the
   renderer rotates them past 6 categories or 5 characters, and that heuristic is
   the whole defence;
+- ticks are clipped to the panel. `nice_ticks` rounds outward, so a tick that
+  lands past the padded domain is dropped rather than drawn outside the axes,
+  and a label that would spill past the left or right edge is re-anchored
+  inward. The visible consequence is that the first or last tick of an axis is
+  sometimes absent — the axis still ends where the data does;
 - the legend box is sized from an estimate, so a label of unusual width can
   overflow it;
 - `Report`'s print stylesheet scales figures, so on paper a wide figure is
@@ -305,7 +310,7 @@ with `check` / `check_near` and a `throw` on failure:
 - every gradient of a tiny transformer matches a central finite difference to
   `1e-6` (960 parameters checked, `tests/test_neural.mt`)
 - every figure is a well-formed SVG with a single root, no `NaN`/`inf`/`null`,
-  and no coordinate outside its own canvas (230 checks, `tests/test_plot.mt`)
+  and no coordinate outside its own canvas (255 checks, `tests/test_plot.mt`)
 - reproducible seeds give identical results
 
 They do **not** verify parity with scikit-learn. A few algorithms will produce

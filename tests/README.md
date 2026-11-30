@@ -29,7 +29,7 @@ silently — the ones where "it ran" is not evidence of correctness:
 
 | suite | asserts | what is actually pinned |
 |---|---|---|
-| `test_plot.mt` | 230 | every figure is a closed `<svg>` with one root, no `NaN`/`inf`/`null`, and no coordinate outside its own canvas; the report inlines exactly as many figures as it holds |
+| `test_plot.mt` | 255 | every figure is a closed `<svg>` with one root, no `NaN`/`inf`/`null`, and no coordinate outside its own canvas; the report inlines exactly as many figures as it holds |
 | `test_neural.mt` | 36 | every one of the 960 gradients of a tiny `GPT` matches a central finite difference to `1e-6`; the vocabulary round-trips; `clone` is unfitted; loss falls by more than half over 80 steps; `generate` reproduces a periodic corpus |
 | `test_ms.mt` | 12 | default scoring is R² for regressors and accuracy for classifiers; a fitted search reports `is_fitted()`, `family()` and predicts |
 | `test_pers.mt` | 4 | save/load round-trip preserves predictions; a corrupt checksum is rejected; a non-persistable class is refused *before* a file is written |

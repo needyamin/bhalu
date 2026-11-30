@@ -112,6 +112,14 @@ public fn fmt_axis(v: float, step: float) -> string {
     return u.fmt_float(v, nd);
 }
 
+/// Estimated advance width of a label, in pixels. There are no font metrics in
+/// this environment, so this is a character-count heuristic: 0.55 em, the same
+/// constant the legend uses. It only has to be good enough to keep a label from
+/// spilling past the frame.
+fn text_w(s: string, size: float) -> float {
+    return float(len(s)) * size * 0.55;
+}
+
 /// XML-escape text so labels cannot break the document.
 public fn esc(s: string) -> string {
     let out = "";
@@ -612,14 +620,20 @@ public class Frame {
         let i = 0;
         while i < len(xt) {
             let px = self.x.map(float(xt[i]));
-            self.c.line(px, self.py, px, self.py + self.ph, col, 1.0);
+            // nice_ticks rounds outward, so a tick can fall outside the padded
+            // domain; drawing it would put a gridline beyond the panel.
+            if px >= self.px - 0.5 and px <= self.px + self.pw + 0.5 {
+                self.c.line(px, self.py, px, self.py + self.ph, col, 1.0);
+            }
             i += 1;
         }
         let yt = self.y.ticks(int(opt(self.o, "n_yticks", 6)));
         let j = 0;
         while j < len(yt) {
             let py = self.y.map(float(yt[j]));
-            self.c.line(self.px, py, self.px + self.pw, py, col, 1.0);
+            if py >= self.py - 0.5 and py <= self.py + self.ph + 0.5 {
+                self.c.line(self.px, py, self.px + self.pw, py, col, 1.0);
+            }
             j += 1;
         }
         return self;
@@ -654,15 +668,27 @@ public class Frame {
         while i < n {
             let v = float(xt[i]);
             let px = self.x.map(v);
-            self.c.line(px, self.py + self.ph, px, self.py + self.ph + 4.0, ink, 1.0);
-            let txt = fmt_axis(v, step);
-            if labels != null {
-                txt = string(labels[i]);
-            }
-            if rot != 0.0 {
-                self.c.text(px + 3.0, self.py + self.ph + 15.0, txt, 9.5, "end", mute, "normal", rot);
-            } else {
-                self.c.text(px, self.py + self.ph + 16.0, txt, 9.5, "middle", mute);
+            if px >= self.px - 0.5 and px <= self.px + self.pw + 0.5 {
+                self.c.line(px, self.py + self.ph, px, self.py + self.ph + 4.0, ink, 1.0);
+                let txt = fmt_axis(v, step);
+                if labels != null {
+                    txt = string(labels[i]);
+                }
+                if rot != 0.0 {
+                    self.c.text(px + 3.0, self.py + self.ph + 15.0, txt, 9.5, "end", mute, "normal", rot);
+                } else {
+                    // A tick that sits on the frame edge would otherwise be
+                    // centred on it and spill into the y-tick labels (or off
+                    // the canvas). Re-anchor the first and last labels inward.
+                    let half = text_w(txt, 9.5) * 0.5;
+                    let anch = "middle";
+                    if px - half < self.px - 1.0 {
+                        anch = "start";
+                    } else if px + half > self.px + self.pw + 1.0 {
+                        anch = "end";
+                    }
+                    self.c.text(px, self.py + self.ph + 16.0, txt, 9.5, anch, mute);
+                }
             }
             i += 1;
         }
@@ -676,8 +702,10 @@ public class Frame {
         while j < len(yt) {
             let v = float(yt[j]);
             let py = self.y.map(v);
-            self.c.line(self.px - 4.0, py, self.px, py, ink, 1.0);
-            self.c.text(self.px - 8.0, py + 3.5, fmt_axis(v, ystep), 9.5, "end", mute);
+            if py >= self.py - 0.5 and py <= self.py + self.ph + 0.5 {
+                self.c.line(self.px - 4.0, py, self.px, py, ink, 1.0);
+                self.c.text(self.px - 8.0, py + 3.5, fmt_axis(v, ystep), 9.5, "end", mute);
+            }
             j += 1;
         }
 
@@ -843,8 +871,12 @@ fn draw_hist(fr, xs: list, o) {
     let col = string(opt(o, "color", "#4c78a8"));
     let op = float(opt(o, "alpha", 0.85));
     let bins = int(opt(o, "bins", 20));
-    let lo = float(opt(o, "lo", fr.x.d0));
-    let hi = float(opt(o, "hi", fr.x.d1));
+    // Bin over the raw data range, not the padded panel range: `domains()`
+    // computes the y limit from a histogram over the raw range, and a wider
+    // range gives wider bins, so binning over the padded range here made the
+    // bars (and the density curve scaled to them) overshoot the y limit.
+    let lo = float(opt(o, "lo", lo_of(xs)));
+    let hi = float(opt(o, "hi", hi_of(xs)));
     let hc = hist_counts(xs, bins, lo, hi);
     let counts = hc["counts"];
     let width = float(hc["width"]);
@@ -2274,7 +2306,7 @@ fn hbar_chart(names, values, order: list, o: map) -> string {
         left = wmax + 22.0;
     }
     let top = 52.0;
-    let bottom = 40.0;
+    let bottom = 46.0;
     let right = 46.0;
     let pw = float(w) - left - right;
     let ph = float(h) - top - bottom;
@@ -2315,6 +2347,31 @@ fn hbar_chart(names, values, order: list, o: map) -> string {
     }
     c.line(left, top, left, top + ph, "#2b3945", 1.0);
     c.line(left, top + ph, left + pw, top + ph, "#2b3945", 1.0);
+
+    // x scale: without tick labels the bars have no readable magnitude
+    let xs = LinearScale(0.0, span, left, left + pw);
+    let xt = xs.ticks(5);
+    let step = 1.0;
+    if len(xt) > 1 {
+        step = abs(float(xt[1]) - float(xt[0]));
+    }
+    let t = 0;
+    while t < len(xt) {
+        let px = xs.map(float(xt[t]));
+        if px >= left - 0.5 and px <= left + pw + 0.5 {
+            c.line(px, top + ph, px, top + ph + 4.0, "#2b3945", 1.0);
+            let txt = fmt_axis(float(xt[t]), step);
+            let half = text_w(txt, 9.5) * 0.5;
+            let anch = "middle";
+            if px - half < left - 1.0 {
+                anch = "start";
+            } else if px + half > left + pw + 1.0 {
+                anch = "end";
+            }
+            c.text(px, top + ph + 16.0, txt, 9.5, anch, "#6b7a88");
+        }
+        t += 1;
+    }
     if title != "" {
         c.text(18.0, 26.0, title, 14.0, "start", "#16212b", "600");
     }
