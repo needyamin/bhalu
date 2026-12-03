@@ -493,6 +493,8 @@ public class MiniBatchKMeans extends BaseClusterer {
     public let inertia_: float;
     public let n_iter_: int;
     public let converged_: bool;
+    /// Per-centre sample counts carried across `partial_fit` calls.
+    public let _mb_counts: list;
 
     fn new(n_clusters: int = 8, max_iter: int = 100, batch_size: int = 1024,
            tol: float = 1.0e-4, n_init: int = 3, init: string = "k-means++",
@@ -510,6 +512,7 @@ public class MiniBatchKMeans extends BaseClusterer {
         self.inertia_ = 0.0;
         self.n_iter_ = 0;
         self.converged_ = false;
+        self._mb_counts = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
@@ -626,6 +629,103 @@ public class MiniBatchKMeans extends BaseClusterer {
         let Xa = core.check_X("MiniBatchKMeans.predict", X);
         core.check_n_features("MiniBatchKMeans.predict", self, Xa);
         return u.from_list(assign_to_centers(Xa, self.cluster_centers_));
+    }
+
+    /// One streaming mini-batch step over `X` (the whole chunk is the batch).
+    ///
+    /// The first call initialises the centres from the chunk (k-means++ or
+    /// random, per `init`); later calls move each centre toward its chunk mean
+    /// with the same weighted streaming rule `fit` uses. `inertia_` reports
+    /// the chunk's inertia against the UPDATED centres, `n_iter_` counts
+    /// partial_fit calls. `labels_` is intentionally left unset — the
+    /// centres' history is what is meaningful mid-stream; call `predict` for
+    /// labels of any data.
+    public fn partial_fit(self, X, y = null) {
+        let Xa = core.check_X("MiniBatchKMeans.partial_fit", X);
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let k = int(self._params["n_clusters"]);
+        if not self._fitted {
+            if k > n {
+                throw "MiniBatchKMeans.partial_fit: n_clusters exceeds the chunk size on the first call";
+            }
+            let rng0 = u.random_state(self._params["random_state"]);
+            let C0 = null;
+            if self._params["init"] == "k-means++" {
+                C0 = kmeans_plusplus(Xa, k, rng0);
+            } else {
+                C0 = random_centers(Xa, k, rng0);
+            }
+            self.cluster_centers_ = C0;
+            self._mb_counts = list();
+            let i0 = 0;
+            while i0 < k {
+                self._mb_counts.push(1);
+                i0 += 1;
+            }
+        }
+        let C = self.cluster_centers_;
+        let Cd = C.shape[1];
+        if C.shape[0] != k or Cd != d {
+            throw "MiniBatchKMeans.partial_fit: chunk has " + string(d) + " features, the fitted centres expect " + string(Cd);
+        }
+        let counts = self._mb_counts;
+        let sums = list();
+        let i = 0;
+        while i < k * d {
+            sums.push(0.0);
+            i += 1;
+        }
+        let touched = list();
+        i = 0;
+        while i < k {
+            touched.push(0);
+            i += 1;
+        }
+        let r = 0;
+        while r < n {
+            let row = u.row_list(Xa, r, d);
+            let c = nearest_center(row, C, k, d)[0];
+            touched[c] = touched[c] + 1;
+            let j = 0;
+            while j < d {
+                sums[c * d + j] = sums[c * d + j] + row[j];
+                j += 1;
+            }
+            r += 1;
+        }
+        let rows = list();
+        let c2 = 0;
+        while c2 < k {
+            let total = counts[c2] + touched[c2];
+            if total <= 0 {
+                total = 1;
+            }
+            let row = list();
+            let old = u.row_list(C, c2, d);
+            let j = 0;
+            while j < d {
+                let batch_mean = 0.0;
+                if touched[c2] > 0 {
+                    batch_mean = sums[c2 * d + j] / float(touched[c2]);
+                }
+                let w = float(touched[c2]) / float(total);
+                row.push(old[j] * (1.0 - w) + batch_mean * w);
+                j += 1;
+            }
+            rows.push(row);
+            counts[c2] = total;
+            c2 += 1;
+        }
+        C = u.from_rows(rows, d);
+        let labels = assign_to_centers(Xa, C);
+        self.cluster_centers_ = C;
+        self.inertia_ = inertia_of(Xa, labels, C);
+        self.n_iter_ = self.n_iter_ + 1;
+        self.n_clusters_ = k;
+        self.n_features_in_ = d;
+        self._fitted = true;
+        return self;
     }
 
     public fn score(self, X, y = null) {

@@ -533,9 +533,334 @@ public class GroupKFold {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 3. scoring
-// ---------------------------------------------------------------------------
+/// Expanding-window splitter class: every fold trains on the past and tests on
+/// the immediately following block. Wraps the same logic as the
+/// `time_series_split` function, but as a `.split(...)` object so
+/// `cross_val_score` / `cross_validate` / the search classes accept it via
+/// `resolve_folds` (`cv = TimeSeriesSplit(5)`).
+public class TimeSeriesSplit {
+    public let n_splits: int;
+    public let test_size: any;
+
+    fn new(n_splits: int = 5, test_size = null) {
+        self.n_splits = n_splits;
+        self.test_size = test_size;
+    }
+
+    /// `split(n)` — n is the number of samples. Also accepts a label list
+    /// (only its length is used): `resolve_folds` duck-types splitters with
+    /// `split(y)` when labels are present, and time-series folds ignore them.
+    public fn split(self, n) -> list {
+        let count = n;
+        if type_of(count) == "list" {
+            count = len(count);
+        }
+        count = int(count);
+        if self.n_splits < 2 {
+            throw "TimeSeriesSplit: n_splits must be >= 2";
+        }
+        let ts = self.test_size;
+        if ts == null {
+            ts = float(count) / float(self.n_splits + 1);
+        }
+        let step = int(float(ts));
+        if step < 1 {
+            step = 1;
+        }
+        let out = list();
+        let f = 0;
+        while f < self.n_splits {
+            let test_start = count - (self.n_splits - f) * step;
+            let test_end = test_start + step;
+            if test_start < 1 {
+                f += 1;
+                continue;
+            }
+            if test_end > count {
+                test_end = count;
+            }
+            let tr = list();
+            let i = 0;
+            while i < test_start {
+                tr.push(i);
+                i += 1;
+            }
+            let te = list();
+            i = test_start;
+            while i < test_end {
+                te.push(i);
+                i += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", f));
+            f += 1;
+        }
+        if len(out) == 0 {
+            throw "TimeSeriesSplit: not enough samples (" + string(count) + ") for " + string(self.n_splits) + " splits";
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+/// Random group-wise split: whole groups land on the test side, everything
+/// else on the train side. Wraps the `group_split` index logic as a splitter
+/// class; pass it through `cv =` and set `groups =` on the call.
+public class GroupShuffleSplit {
+    public let n_splits: int;
+    public let test_size: float;
+    public let random_state: any;
+
+    fn new(n_splits: int = 1, test_size: float = 0.25, random_state = null) {
+        self.n_splits = n_splits;
+        self.test_size = test_size;
+        self.random_state = random_state;
+    }
+
+    /// `split(groups)` — the group label of every row.
+    public fn split(self, groups: list) -> list {
+        let out = list();
+        let s = 0;
+        while s < self.n_splits {
+            let rng = u.random_state(self.random_state);
+            if self.n_splits > 1 {
+                // different seed per repeat, derived deterministically
+                rng = u.RandomState(seed_for(seed_for(s + 1) + 17));
+            }
+            let uniq = list();
+            let seen = map();
+            let i = 0;
+            while i < len(groups) {
+                let key = string(groups[i]);
+                if not seen.has(key) {
+                    seen[key] = true;
+                    uniq.push(key);
+                }
+                i += 1;
+            }
+            if len(uniq) < 2 {
+                throw "GroupShuffleSplit: at least two groups are required";
+            }
+            let order = rng.shuffle(uniq);
+            let n_test = int(float(len(order)) * self.test_size + 0.5);
+            if n_test < 1 {
+                n_test = 1;
+            }
+            if n_test >= len(order) {
+                n_test = len(order) - 1;
+            }
+            let test_keys = map();
+            i = 0;
+            while i < n_test {
+                test_keys[order[i]] = true;
+                i += 1;
+            }
+            let tr = list();
+            let te = list();
+            i = 0;
+            while i < len(groups) {
+                if test_keys.has(string(groups[i])) {
+                    te.push(i);
+                } else {
+                    tr.push(i);
+                }
+                i += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te,
+                         "fold", s, "repeat", s));
+            s += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+/// K-fold that keeps every group inside a single fold AND keeps the class
+/// ratio roughly constant per fold. Groups are assigned round-robin, largest
+/// group first, choosing the bucket whose class mix is furthest from the
+/// global mix — a greedy stratification, not sklearn's exact solver (the
+/// difference is documented in algorithms.md).
+public class StratifiedGroupKFold {
+    public let n_splits: int;
+
+    fn new(n_splits: int = 5) {
+        self.n_splits = n_splits;
+    }
+
+    /// `split(y_and_groups)` is not expressible in one argument, so this class
+    /// takes a list of `map("y", row_labels, "groups", row_groups)` rows —
+    /// build it with `stratified_group_rows(y, groups)`.
+    public fn split(self, rows: list) -> list {
+        if self.n_splits < 2 {
+            throw "StratifiedGroupKFold: n_splits must be >= 2";
+        }
+        // per-group class counts
+        let group_counts = map();
+        let order = list();
+        let group_size = map();
+        let i = 0;
+        while i < len(rows) {
+            let g = string(rows[i]["groups"]);
+            let c = string(rows[i]["y"]);
+            if not group_counts.has(g) {
+                group_counts[g] = map();
+                group_size[g] = 0;
+                order.push(g);
+            }
+            let m = group_counts[g];
+            if m.has(c) {
+                m[c] = m[c] + 1;
+            } else {
+                m[c] = 1;
+            }
+            group_size[g] = group_size[g] + 1;
+            i += 1;
+        }
+        if len(order) < self.n_splits {
+            throw "StratifiedGroupKFold: fewer groups (" + string(len(order)) + ") than splits (" + string(self.n_splits) + ")";
+        }
+        // global class counts (for the target mix)
+        let global_counts = map();
+        let n_total = 0;
+        i = 0;
+        while i < len(rows) {
+            let c = string(rows[i]["y"]);
+            if global_counts.has(c) {
+                global_counts[c] = global_counts[c] + 1;
+            } else {
+                global_counts[c] = 1;
+            }
+            n_total += 1;
+            i += 1;
+        }
+        // largest-first assignment to the most under-filled bucket
+        // (sort groups by size descending, ties by first appearance)
+        let sizes = list();
+        let gi0 = 0;
+        while gi0 < len(order) {
+            sizes.push(group_size[order[gi0]]);
+            gi0 += 1;
+        }
+        let ord = u.argsort_floats(sizes, true);
+        let sorted_groups = list();
+        let oi = 0;
+        while oi < len(ord) {
+            sorted_groups.push(order[ord[oi]]);
+            oi += 1;
+        }
+        let bucket_counts = list();
+        let bucket_sizes = list();
+        let b = 0;
+        while b < self.n_splits {
+            bucket_counts.push(map());
+            bucket_sizes.push(0);
+            b += 1;
+        }
+        let assignment = map();
+        let gi = 0;
+        while gi < len(sorted_groups) {
+            let g = sorted_groups[gi];
+            // Objective: put the group where it lands on the SMALLEST bucket
+            // (this alone guarantees every bucket fills), breaking near-ties —
+            // buckets within a few rows of each other — by class balance: the
+            // size-weighted squared deviation of the bucket's class
+            // PROPORTIONS from the global mix. The 100-row scale makes a
+            // proportion error of 0.02-0.09 cost roughly the same as 2-9 rows.
+            let best_b = 0;
+            let best_dev = 1.0e18;
+            b = 0;
+            while b < self.n_splits {
+                let size_after = bucket_sizes[b] + group_size[g];
+                let cdev = 0.0;
+                let cs = global_counts.keys();
+                let ci = 0;
+                while ci < len(cs) {
+                    let c = cs[ci];
+                    let gprop = u.safe_div(float(global_counts[c]), float(n_total));
+                    let have = 0;
+                    let m = bucket_counts[b];
+                    if m.has(c) {
+                        have = m[c];
+                    }
+                    let added = have;
+                    let gm = group_counts[g];
+                    if gm.has(c) {
+                        added += gm[c];
+                    }
+                    let prop = u.safe_div(float(added), float(size_after));
+                    let dv = prop - gprop;
+                    cdev += dv * dv;
+                    ci += 1;
+                }
+                let dev = float(size_after) + 100.0 * cdev;
+                if dev < best_dev {
+                    best_dev = dev;
+                    best_b = b;
+                }
+                b += 1;
+            }
+            assignment[g] = best_b;
+            let gm = group_counts[g];
+            let m = bucket_counts[best_b];
+            let cs = gm.keys();
+            let ci = 0;
+            while ci < len(cs) {
+                let c = cs[ci];
+                if m.has(c) {
+                    m[c] = m[c] + gm[c];
+                } else {
+                    m[c] = gm[c];
+                }
+                ci += 1;
+            }
+            bucket_sizes[best_b] += group_size[g];
+            gi += 1;
+        }
+        let out = list();
+        let f = 0;
+        while f < self.n_splits {
+            let tr = list();
+            let te = list();
+            i = 0;
+            while i < len(rows) {
+                if int(assignment[string(rows[i]["groups"])]) == f {
+                    te.push(i);
+                } else {
+                    tr.push(i);
+                }
+                i += 1;
+            }
+            out.push(map("train_index", tr, "test_index", te, "fold", f));
+            f += 1;
+        }
+        return out;
+    }
+
+    public fn get_n_splits(self) -> int {
+        return self.n_splits;
+    }
+}
+
+/// Helper for `StratifiedGroupKFold.split`: zip row labels and groups into the
+/// row maps it expects.
+public fn stratified_group_rows(y, groups: list) -> list {
+    let ya = core.to_1d(y, "stratified_group_rows");
+    if len(ya.data) != len(groups) {
+        throw "stratified_group_rows: y has " + string(len(ya.data)) + " rows, groups has " + string(len(groups));
+    }
+    let out = list();
+    let i = 0;
+    while i < len(groups) {
+        out.push(map("y", ya.data[i], "groups", groups[i]));
+        i += 1;
+    }
+    return out;
+}
 
 /// Apply a named scorer. All scorers are "higher is better".
 public fn score_estimator(est, X, y, scoring: string) -> float {
@@ -728,13 +1053,66 @@ public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
 }
 
 /// Out-of-fold predictions, useful for stacking and residual analysis.
-public fn cross_val_predict(est, X, y = null, cv = 5) {
+///
+/// `method` selects what each fold's fitted clone produces:
+/// - `"predict"` (default): class labels or values, returned as a 1-D NDArray;
+/// - `"predict_proba"`: (n, k) matrix whose columns are aligned to the sorted
+///   unique labels of `y` — folds that never saw a class emit 0.0 in that
+///   column (this is what enables hand-rolled OOF stacking and calibration);
+/// - `"decision_function"`: 1-D margins.
+public fn cross_val_predict(est, X, y = null, cv = 5, method: string = "predict",
+                            groups = null) {
     let Xa = core.check_X("cross_val_predict", X);
     let n = Xa.shape[0];
-    let folds = resolve_folds(cv, n, y, null);
-    let out = list();
+    let folds = resolve_folds(cv, n, y, groups);
+    if method != "predict" and method != "predict_proba" and method != "decision_function" {
+        throw "cross_val_predict: method must be 'predict', 'predict_proba' or 'decision_function'";
+    }
+    if method != "predict" and y == null {
+        throw "cross_val_predict: method='" + method + "' needs y (the class alignment needs the labels)";
+    }
+    if method == "predict" {
+        let out = list();
+        let i = 0;
+        while i < n {
+            out.push(0.0);
+            i += 1;
+        }
+        let f = 0;
+        while f < len(folds) {
+            let tr = folds[f]["train_index"];
+            let te = folds[f]["test_index"];
+            let cand = est.clone();
+            if y == null {
+                cand.fit(u.take_rows(Xa, tr));
+            } else {
+                let ya = core.to_1d(y, "cross_val_predict");
+                cand.fit(u.take_rows(Xa, tr), u.from_list(labels_at_list(ya, tr)));
+            }
+            let p = cand.predict(u.take_rows(Xa, te));
+            let q = 0;
+            while q < len(te) {
+                out[te[q]] = p.data[q];
+                q += 1;
+            }
+            f += 1;
+        }
+        return u.from_list(out);
+    }
+    // proba / decision_function: scatter per-row outputs into an (n, k) matrix
+    // aligned to the global class list.
+    let ya = core.to_1d(y, "cross_val_predict");
+    let classes = unique_labels_sorted(list_of_values(ya));
+    let k = len(classes);
+    let cls_index = map();
     let i = 0;
-    while i < n {
+    while i < k {
+        cls_index[string(classes[i])] = i;
+        i += 1;
+    }
+    let out = list();
+    i = 0;
+    while i < n * k {
         out.push(0.0);
         i += 1;
     }
@@ -743,21 +1121,124 @@ public fn cross_val_predict(est, X, y = null, cv = 5) {
         let tr = folds[f]["train_index"];
         let te = folds[f]["test_index"];
         let cand = est.clone();
-        if y == null {
-            cand.fit(u.take_rows(Xa, tr));
+        cand.fit(u.take_rows(Xa, tr), u.from_list(labels_at_list(ya, tr)));
+        let te_rows = u.take_rows(Xa, te);
+        if method == "predict_proba" {
+            let P = cand.predict_proba(te_rows);
+            let fold_classes = cand.classes_;
+            let kk = P.shape[1];
+            // map fold column -> global column
+            let colmap = list();
+            let c = 0;
+            while c < kk {
+                let gk = string(fold_classes[c]);
+                if not cls_index.has(gk) {
+                    throw "cross_val_predict: fold produced class " + gk + " which is not in y";
+                }
+                colmap.push(cls_index[gk]);
+                c += 1;
+            }
+            let q = 0;
+            while q < len(te) {
+                let r = te[q];
+                let c = 0;
+                while c < kk {
+                    out[r * k + colmap[c]] = P.data[q * kk + c];
+                    c += 1;
+                }
+                q += 1;
+            }
         } else {
-            let ya = core.to_1d(y, "cross_val_predict");
-            cand.fit(u.take_rows(Xa, tr), u.from_list(labels_at_list(ya, tr)));
-        }
-        let p = cand.predict(u.take_rows(Xa, te));
-        let q = 0;
-        while q < len(te) {
-            out[te[q]] = p.data[q];
-            q += 1;
+            let D = cand.decision_function(te_rows);
+            if len(D.shape) == 2 {
+                // (n, k) margins: align columns like proba when possible
+                let fold_classes = cand.classes_;
+                let kk = D.shape[1];
+                let q = 0;
+                while q < len(te) {
+                    let r = te[q];
+                    let c = 0;
+                    while c < kk {
+                        if cls_index.has(string(fold_classes[c])) {
+                            out[r * k + cls_index[string(fold_classes[c])]] = D.data[q * kk + c];
+                        }
+                        c += 1;
+                    }
+                    q += 1;
+                }
+            } else {
+                let q = 0;
+                while q < len(te) {
+                    out[te[q] * k] = D.data[q];
+                    q += 1;
+                }
+            }
         }
         f += 1;
     }
-    return u.from_list(out);
+    // assemble the (n, k) NDArray from the flat scatter buffer
+    let rows = list();
+    let r = 0;
+    while r < n {
+        let row = list();
+        let c = 0;
+        while c < k {
+            row.push(out[r * k + c]);
+            c += 1;
+        }
+        rows.push(row);
+        r += 1;
+    }
+    return u.from_rows(rows, k);
+}
+
+/// Sorted unique labels of a plain list (`u.unique_floats` already sorts).
+public fn unique_labels_sorted(xs: list) -> list {
+    return u.unique_floats(xs);
+}
+
+/// Permutation significance test: compares the true cross-validated score
+/// against the score distribution under shuffled labels.
+///
+/// Returns a map:
+/// - `score` — the real mean CV score;
+/// - `pvalue` — (1 + #{permuted mean >= score}) / (1 + n_permutations);
+/// - `permutation_scores` — the per-permutation means;
+/// - `null_mean`, `null_std` — their distribution.
+/// A small pvalue means the model genuinely uses the label structure.
+public fn permutation_test_score(est, X, y, cv = 5, scoring = null,
+                                 groups = null, n_permutations: int = 100,
+                                 random_state = null) -> map {
+    let ya = core.to_1d(y, "permutation_test_score");
+    let labels = list_of_values(ya);
+    let true_scores = cross_val_score(est, X, y, cv, scoring, groups);
+    let score = mean_of(true_scores);
+    let rng = u.random_state(random_state);
+    let perms = list();
+    let i = 0;
+    while i < n_permutations {
+        let shuffled = rng.shuffle(labels);
+        let s = cross_val_score(est, X, u.from_list(shuffled), cv, scoring, groups);
+        let m = mean_of(s);
+        perms.push(m);
+        i += 1;
+    }
+    let hits = 0;
+    i = 0;
+    while i < len(perms) {
+        if perms[i] >= score {
+            hits += 1;
+        }
+        i += 1;
+    }
+    let pvalue = (float(hits) + 1.0) / (float(n_permutations) + 1.0);
+    return map(
+        "score", score,
+        "pvalue", pvalue,
+        "permutation_scores", perms,
+        "null_mean", mean_of(perms),
+        "null_std", std_of(perms)
+    );
 }
 
 /// Normalise a `cv` argument into a list of fold maps.
@@ -882,6 +1363,10 @@ public class GridSearchCV extends BaseEstimator {
     public let best_estimator_: any;
     public let cv_results_: map;
     public let n_candidates_: int;
+    /// Position of the winning parameter combination in `cv_results_` (-1 unfitted).
+    public let best_index_: int;
+    /// Milliseconds spent on the final refit (0 when refit is disabled).
+    public let refit_time_: float;
 
     fn new(estimator, param_grid: map, cv: int = 5, scoring = null,
            refit: bool = true) {
@@ -898,6 +1383,8 @@ public class GridSearchCV extends BaseEstimator {
         self.best_estimator_ = null;
         self.cv_results_ = map();
         self.n_candidates_ = 0;
+        self.best_index_ = -1;
+        self.refit_time_ = 0.0;
     }
 
     public fn fit(self, X, y = null, groups = null) {
@@ -910,6 +1397,7 @@ public class GridSearchCV extends BaseEstimator {
         let best = null;
         let best_score = -1.0e18;
         let best_map = map();
+        let best_idx = -1;
         let c = 0;
         while c < len(combos) {
             let combo = combos[c];
@@ -927,6 +1415,7 @@ public class GridSearchCV extends BaseEstimator {
                 best_score = mean;
                 best_map = combo;
                 best = cand;
+                best_idx = c;
             }
             c += 1;
         }
@@ -934,7 +1423,9 @@ public class GridSearchCV extends BaseEstimator {
         self.best_score_ = best_score;
         self.best_params_ = best_map;
         self.n_candidates_ = len(combos);
+        self.best_index_ = best_idx;
         if self._params["refit"] {
+            let rt0 = now_us();
             let fitted = base.clone();
             fitted.set_params(best_map);
             if y == null {
@@ -943,6 +1434,7 @@ public class GridSearchCV extends BaseEstimator {
                 fitted.fit(Xa, y);
             }
             self.best_estimator_ = fitted;
+            self.refit_time_ = float(now_us() - rt0) / 1000.0;
         }
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -978,6 +1470,10 @@ public class RandomizedSearchCV extends BaseEstimator {
     public let best_estimator_: any;
     public let cv_results_: map;
     public let n_candidates_: int;
+    /// Position of the winning parameter combination in `cv_results_` (-1 unfitted).
+    public let best_index_: int;
+    /// Milliseconds spent on the final refit (0 when refit is disabled).
+    public let refit_time_: float;
 
     fn new(estimator, param_distributions: map, n_iter: int = 10, cv: int = 5,
            scoring = null, refit: bool = true, random_state = null) {
@@ -996,6 +1492,8 @@ public class RandomizedSearchCV extends BaseEstimator {
         self.best_estimator_ = null;
         self.cv_results_ = map();
         self.n_candidates_ = 0;
+        self.best_index_ = -1;
+        self.refit_time_ = 0.0;
     }
 
     public fn fit(self, X, y = null, groups = null) {
@@ -1009,6 +1507,7 @@ public class RandomizedSearchCV extends BaseEstimator {
         let best = null;
         let best_score = -1.0e18;
         let best_map = map();
+        let best_idx = -1;
         let c = 0;
         while c < n_iter {
             let combo = map();
@@ -1032,6 +1531,7 @@ public class RandomizedSearchCV extends BaseEstimator {
                 best_score = mean;
                 best_map = combo;
                 best = cand;
+                best_idx = c;
             }
             c += 1;
         }
@@ -1039,7 +1539,9 @@ public class RandomizedSearchCV extends BaseEstimator {
         self.best_score_ = best_score;
         self.best_params_ = best_map;
         self.n_candidates_ = n_iter;
+        self.best_index_ = best_idx;
         if self._params["refit"] {
+            let rt0 = now_us();
             let fitted = base.clone();
             fitted.set_params(best_map);
             if y == null {
@@ -1048,6 +1550,7 @@ public class RandomizedSearchCV extends BaseEstimator {
                 fitted.fit(Xa, y);
             }
             self.best_estimator_ = fitted;
+            self.refit_time_ = float(now_us() - rt0) / 1000.0;
         }
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -1106,6 +1609,10 @@ public class HalvingGridSearchCV extends BaseEstimator {
     public let best_score_: float;
     public let best_estimator_: any;
     public let cv_results_: map;
+    /// Position of the winning parameter combination in the full grid (-1 unfitted).
+    public let best_index_: int;
+    /// Milliseconds spent on the final refit (0 when refit is disabled).
+    public let refit_time_: float;
 
     fn new(estimator, param_grid: map, cv: int = 3, scoring = null,
            factor: int = 3, min_resources: float = 0.3,
@@ -1127,6 +1634,8 @@ public class HalvingGridSearchCV extends BaseEstimator {
         self.best_score_ = -1.0e18;
         self.best_estimator_ = null;
         self.cv_results_ = map();
+        self.best_index_ = -1;
+        self.refit_time_ = 0.0;
     }
 
     public fn fit(self, X, y = null, groups = null) {
@@ -1145,6 +1654,14 @@ public class HalvingGridSearchCV extends BaseEstimator {
         let alive = combos;
         let best_score = -1.0e18;
         let best_map = map();
+        let best_idx = -1;
+        // map each combination to its position in the full grid
+        let combo_index = map();
+        let ci = 0;
+        while ci < len(combos) {
+            combo_index[param_key(combos[ci])] = ci;
+            ci += 1;
+        }
         let round_no = 0;
         while len(alive) > 1 {
             let size = int(float(n) * frac);
@@ -1221,7 +1738,11 @@ public class HalvingGridSearchCV extends BaseEstimator {
         self.cv_results_ = map("rounds", history);
         self.best_score_ = best_score;
         self.best_params_ = best_map;
+        if combo_index.has(param_key(best_map)) {
+            self.best_index_ = combo_index[param_key(best_map)];
+        }
         if self._params["refit"] {
+            let rt0 = now_us();
             let fitted = base.clone();
             fitted.set_params(best_map);
             if y == null {
@@ -1230,6 +1751,7 @@ public class HalvingGridSearchCV extends BaseEstimator {
                 fitted.fit(Xa, y);
             }
             self.best_estimator_ = fitted;
+            self.refit_time_ = float(now_us() - rt0) / 1000.0;
         }
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -1264,6 +1786,10 @@ public class BayesianSearchCV extends BaseEstimator {
     public let best_score_: float;
     public let best_estimator_: any;
     public let history_: list;
+    /// Position of the winning combination in the evaluated sequence (-1 unfitted).
+    public let best_index_: int;
+    /// Milliseconds spent on the final refit (0 when refit is disabled).
+    public let refit_time_: float;
 
     fn new(estimator, search_space: map, n_iter: int = 20, cv: int = 3,
            scoring = null, n_random: int = 5, refit: bool = true,
@@ -1283,6 +1809,8 @@ public class BayesianSearchCV extends BaseEstimator {
         self.best_score_ = -1.0e18;
         self.best_estimator_ = null;
         self.history_ = list();
+        self.best_index_ = -1;
+        self.refit_time_ = 0.0;
     }
 
     public fn fit(self, X, y = null, groups = null) {
@@ -1299,6 +1827,7 @@ public class BayesianSearchCV extends BaseEstimator {
         let combos = list();
         let best_score = -1.0e18;
         let best_map = map();
+        let best_idx = -1;
         let t = 0;
         let total = n_rand + n_iter;
         while t < total {
@@ -1331,12 +1860,15 @@ public class BayesianSearchCV extends BaseEstimator {
             if mean > best_score {
                 best_score = mean;
                 best_map = combo;
+                best_idx = len(combos) - 1;
             }
             t += 1;
         }
         self.best_score_ = best_score;
         self.best_params_ = best_map;
+        self.best_index_ = best_idx;
         if self._params["refit"] {
+            let rt0 = now_us();
             let fitted = base.clone();
             fitted.set_params(best_map);
             if y == null {
@@ -1345,6 +1877,7 @@ public class BayesianSearchCV extends BaseEstimator {
                 fitted.fit(Xa, y);
             }
             self.best_estimator_ = fitted;
+            self.refit_time_ = float(now_us() - rt0) / 1000.0;
         }
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;

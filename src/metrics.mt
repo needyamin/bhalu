@@ -1715,3 +1715,460 @@ public fn multioutput_accuracy_score(Y_true, Y_pred) -> float {
     }
     return acc / float(d);
 }
+
+// ---------------------------------------------------------------------------
+// phase-1 additions: calibration, multilabel-friendly losses, pairwise surface
+// ---------------------------------------------------------------------------
+
+/// Reliability data for a probability classifier: bin the predicted
+/// probabilities, then report the mean predicted probability and the observed
+/// positive fraction per bin. `strategy` is `"uniform"` (equal-width bins) or
+/// `"quantile"` (equal-count bins). Returns a map with keys `prob_true`,
+/// `prob_pred` (both float lists, one entry per non-empty bin) and `bin_edges`
+/// (float list of length n_bins + 1 — the bin boundaries actually used).
+///
+/// Works with `plot_calibration`-style figures by plotting `prob_pred` against
+/// `prob_true`; the diagonal is perfect calibration.
+public fn calibration_curve(y_true, y_prob, n_bins: int = 5, strategy: string = "uniform") -> map {
+    let p = label_pair("calibration_curve", y_true, y_prob);
+    let a = p["a"];
+    let s = p["b"];
+    if n_bins < 2 {
+        throw "calibration_curve: n_bins must be >= 2";
+    }
+    if strategy != "uniform" and strategy != "quantile" {
+        throw "calibration_curve: strategy must be 'uniform' or 'quantile'";
+    }
+    // positive indicator and probability in [0, 1]
+    let pos = list();
+    let pr = list();
+    let i = 0;
+    while i < len(a) {
+        if s[i] < 0.0 or s[i] > 1.0 {
+            throw "calibration_curve: probabilities must lie in [0, 1]";
+        }
+        let t = 0.0;
+        if a[i] == 1.0 {
+            t = 1.0;
+        }
+        pos.push(t);
+        pr.push(s[i]);
+        i += 1;
+    }
+    // bin edges
+    let edges = list();
+    if strategy == "uniform" {
+        let j = 0;
+        while j <= n_bins {
+            edges.push(float(j) / float(n_bins));
+            j += 1;
+        }
+    } else {
+        let sorted = u.sort_floats(pr);
+        let j = 0;
+        while j <= n_bins {
+            // quantile edges: q = j / n_bins; use the sorted sample value
+            let q = float(j) / float(n_bins);
+            let idx = int(q * float(len(sorted) - 1) + 0.5);
+            edges.push(sorted[idx]);
+            j += 1;
+        }
+        // edges must be strictly increasing for the binning below
+        let j2 = 1;
+        while j2 < len(edges) {
+            if edges[j2] <= edges[j2 - 1] {
+                edges[j2] = edges[j2 - 1] + 1.0e-12;
+            }
+            j2 += 1;
+        }
+    }
+    let sum_pos = list();
+    let sum_pr = list();
+    let cnt = list();
+    let sj = 0;
+    while sj < n_bins {
+        sum_pos.push(0.0);
+        sum_pr.push(0.0);
+        cnt.push(0);
+        sj += 1;
+    }
+    i = 0;
+    while i < len(pr) {
+        // locate the bin: last edge <= p, with the top bin inclusive
+        let b = n_bins - 1;
+        let bj = 0;
+        while bj < n_bins {
+            if pr[i] < edges[bj + 1] or (bj == n_bins - 1 and pr[i] <= edges[n_bins]) {
+                b = bj;
+                // first matching bin wins for uniform; keep scanning for the
+                // first bin whose upper edge contains p
+                bj = n_bins;
+            } else {
+                bj += 1;
+            }
+        }
+        sum_pos[b] += pos[i];
+        sum_pr[b] += pr[i];
+        cnt[b] += 1;
+        i += 1;
+    }
+    let prob_true = list();
+    let prob_pred = list();
+    let cj = 0;
+    while cj < n_bins {
+        if cnt[cj] > 0 {
+            prob_true.push(sum_pos[cj] / float(cnt[cj]));
+            prob_pred.push(sum_pr[cj] / float(cnt[cj]));
+        }
+        cj += 1;
+    }
+    if len(prob_true) == 0 {
+        throw "calibration_curve: no non-empty bins (check probability range)";
+    }
+    return map("prob_true", prob_true, "prob_pred", prob_pred, "bin_edges", edges);
+}
+
+/// Fraction of labels that differ. For single-label classification this is
+/// `1 - accuracy_score`; it is also the multilabel form (pass label lists, one
+/// entry per sample per output, or call it per output like sklearn does).
+public fn hamming_loss(y_true, y_pred) -> float {
+    let p = label_pair("hamming_loss", y_true, y_pred);
+    let a = p["a"];
+    let b = p["b"];
+    let wrong = 0;
+    let i = 0;
+    while i < len(a) {
+        if a[i] != b[i] {
+            wrong += 1;
+        }
+        i += 1;
+    }
+    return float(wrong) / float(len(a));
+}
+
+/// Jaccard similarity of the label sets. With the default
+/// `average = "binary"` and `pos_label`, a single TP/(TP+FP+FN) score.
+/// `"macro"` / `"weighted"` average the per-class Jaccard (zero-division
+/// classes contribute 0, matching sklearn); `"micro"` pools the counts.
+public fn jaccard_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0, labels = null) -> float {
+    let p = label_pair("jaccard_score", y_true, y_pred);
+    let a = p["a"];
+    let b = p["b"];
+    if average == "binary" {
+        let tp = 0;
+        let fp = 0;
+        let fnm = 0;
+        let i = 0;
+        while i < len(a) {
+            if a[i] == pos_label and b[i] == pos_label {
+                tp += 1;
+            } else {
+                if a[i] != pos_label and b[i] == pos_label {
+                    fp += 1;
+                }
+                if a[i] == pos_label and b[i] != pos_label {
+                    fnm += 1;
+                }
+            }
+            i += 1;
+        }
+        let denom = float(tp + fp + fnm);
+        if denom == 0.0 {
+            return 0.0;
+        }
+        return float(tp) / denom;
+    }
+    if average == "micro" {
+        let tp = 0;
+        let fp = 0;
+        let fnm = 0;
+        let classes = unique_labels(a);
+        let ci = 0;
+        while ci < len(classes) {
+            let c = classes[ci];
+            let i = 0;
+            while i < len(a) {
+                if a[i] == c and b[i] == c {
+                    tp += 1;
+                } else {
+                    if a[i] != c and b[i] == c {
+                        fp += 1;
+                    }
+                    if a[i] == c and b[i] != c {
+                        fnm += 1;
+                    }
+                }
+                i += 1;
+            }
+            ci += 1;
+        }
+        let denom = float(tp + fp + fnm);
+        if denom == 0.0 {
+            return 0.0;
+        }
+        return float(tp) / denom;
+    }
+    if average == "macro" or average == "weighted" {
+        let classes = unique_labels(a);
+        if labels != null {
+            classes = labels;
+        }
+        let per = list();
+        let wsum = 0.0;
+        let ci = 0;
+        while ci < len(classes) {
+            let c = classes[ci];
+            let tp = 0;
+            let fp = 0;
+            let fnm = 0;
+            let i = 0;
+            while i < len(a) {
+                if a[i] == c and b[i] == c {
+                    tp += 1;
+                } else {
+                    if a[i] != c and b[i] == c {
+                        fp += 1;
+                    }
+                    if a[i] == c and b[i] != c {
+                        fnm += 1;
+                    }
+                }
+                i += 1;
+            }
+            let denom = float(tp + fp + fnm);
+            let j = 0.0;
+            if denom > 0.0 {
+                j = float(tp) / denom;
+            }
+            per.push(j);
+            let sup = 0;
+            i = 0;
+            while i < len(a) {
+                if a[i] == c {
+                    sup += 1;
+                }
+                i += 1;
+            }
+            wsum += float(sup);
+            ci += 1;
+        }
+        let acc = 0.0;
+        let ck = 0;
+        while ck < len(classes) {
+            if average == "macro" {
+                acc += per[ck];
+            } else {
+                // weighted: weight = support / total support
+                let c2 = classes[ck];
+                let sup2 = 0;
+                let i2 = 0;
+                while i2 < len(a) {
+                    if a[i2] == c2 {
+                        sup2 += 1;
+                    }
+                    i2 += 1;
+                }
+                acc += per[ck] * u.safe_div(float(sup2), wsum);
+            }
+            ck += 1;
+        }
+        return u.safe_div(acc, float(len(classes)));
+    }
+    throw "jaccard_score: average must be 'binary', 'micro', 'macro' or 'weighted'";
+}
+
+/// Binary hinge loss. `y_true` holds the two class labels; `pred_decision`
+/// holds margin-style scores (positive = second label). With `labels = null`
+/// the two labels are taken from the sorted unique values of `y_true` and
+/// mapped to {-1, +1}; pass `labels = list(lo, hi)` to control the mapping.
+/// Multiclass hinge is not provided — see limitations.md.
+public fn hinge_loss(y_true, pred_decision, labels = null) -> float {
+    let p = label_pair("hinge_loss", y_true, pred_decision);
+    let a = p["a"];
+    let s = p["b"];
+    let cls = labels;
+    if cls == null {
+        cls = unique_labels(a);
+    }
+    if len(cls) != 2 {
+        throw "hinge_loss: exactly two labels are required, got " + string(len(cls));
+    }
+    let lo = cls[0];
+    let hi = cls[1];
+    let acc = 0.0;
+    let i = 0;
+    while i < len(a) {
+        // sign: +1 when the true label is the positive (hi) class
+        let y = -1.0;
+        if a[i] == hi {
+            y = 1.0;
+        } else {
+            if a[i] != lo {
+                throw "hinge_loss: label " + string(a[i]) + " is outside the label set";
+            }
+        }
+        let m = 1.0 - y * s[i];
+        if m > 0.0 {
+            acc += m;
+        }
+        i += 1;
+    }
+    return acc / float(len(a));
+}
+
+/// Mean Gamma deviance: `2 * mean( ln(mu / y) + y / mu - 1 )` with `mu = y_pred`.
+/// Strictly positive on both sides — zeros throw, matching the honest
+/// positivity requirement of the Gamma family.
+public fn mean_gamma_deviance(y_true, y_pred) -> float {
+    let p = label_pair("mean_gamma_deviance", y_true, y_pred);
+    let a = p["a"];
+    let b = p["b"];
+    let s = 0.0;
+    let i = 0;
+    while i < len(a) {
+        let mu = b[i];
+        let y = a[i];
+        if mu <= 0.0 {
+            throw "mean_gamma_deviance: y_pred must be strictly positive";
+        }
+        if y <= 0.0 {
+            throw "mean_gamma_deviance: y_true must be strictly positive";
+        }
+        s += 2.0 * (ln(mu / y) + y / mu - 1.0);
+        i += 1;
+    }
+    return s / float(len(a));
+}
+
+/// Cosine similarity matrix. `X1` / `X2` are 1-D vectors or 2-D NDArrays
+/// (rows are samples); a 1-D input is treated as a single row. Returns an
+/// (n1, n2) NDArray; zero rows map to similarity 0 (sklearn's convention).
+public fn cosine_similarity(X1, X2 = null) {
+    let A = core.to_2d(X1, "cosine_similarity");
+    let B = A;
+    if X2 != null {
+        B = core.to_2d(X2, "cosine_similarity");
+    }
+    let n1 = A.shape[0];
+    let n2 = B.shape[0];
+    let d = A.shape[1];
+    if B.shape[1] != d {
+        throw "cosine_similarity: X1 has " + string(d) + " features, X2 has " + string(B.shape[1]);
+    }
+    let norms1 = list();
+    let i = 0;
+    while i < n1 {
+        let s = 0.0;
+        let c = 0;
+        while c < d {
+            let v = A.data[i * d + c];
+            s += v * v;
+            c += 1;
+        }
+        norms1.push(sqrt(s));
+        i += 1;
+    }
+    let norms2 = list();
+    i = 0;
+    while i < n2 {
+        let s = 0.0;
+        let c = 0;
+        while c < d {
+            let v = B.data[i * d + c];
+            s += v * v;
+            c += 1;
+        }
+        norms2.push(sqrt(s));
+        i += 1;
+    }
+    let rows = list();
+    i = 0;
+    while i < n1 {
+        let row = list();
+        let j = 0;
+        while j < n2 {
+            if norms1[i] == 0.0 or norms2[j] == 0.0 {
+                row.push(0.0);
+            } else {
+                let s = 0.0;
+                let c = 0;
+                while c < d {
+                    s += A.data[i * d + c] * B.data[j * d + c];
+                    c += 1;
+                }
+                row.push(s / (norms1[i] * norms2[j]));
+            }
+            j += 1;
+        }
+        rows.push(row);
+        i += 1;
+    }
+    return u.from_rows(rows, n2);
+}
+
+/// Element-wise distances between corresponding rows of `X1` and `X2`
+/// (paired, not the cross matrix). `metric` is `"euclidean"`, `"manhattan"`,
+/// `"cosine"` or `"chebyshev"`.
+public fn paired_distances(X1, X2, metric: string = "euclidean") -> list {
+    let A = core.to_2d(X1, "paired_distances");
+    let B = core.to_2d(X2, "paired_distances");
+    let n = A.shape[0];
+    if B.shape[0] != n {
+        throw "paired_distances: X1 has " + string(n) + " rows, X2 has " + string(B.shape[0]);
+    }
+    let d = A.shape[1];
+    if B.shape[1] != d {
+        throw "paired_distances: X1 has " + string(d) + " features, X2 has " + string(B.shape[1]);
+    }
+    if metric != "euclidean" and metric != "manhattan" and metric != "cosine" and metric != "chebyshev" {
+        throw "paired_distances: metric must be 'euclidean', 'manhattan', 'cosine' or 'chebyshev'";
+    }
+    let out = list();
+    let i = 0;
+    while i < n {
+        let s = 0.0;
+        let dot = 0.0;
+        let na = 0.0;
+        let nb = 0.0;
+        let c = 0;
+        while c < d {
+            let va = A.data[i * d + c];
+            let vb = B.data[i * d + c];
+            if metric == "euclidean" {
+                let dd = va - vb;
+                s += dd * dd;
+            } else {
+                if metric == "manhattan" {
+                    s += abs(va - vb);
+                } else {
+                    if metric == "chebyshev" {
+                        let dd = abs(va - vb);
+                        if dd > s {
+                            s = dd;
+                        }
+                    } else {
+                        dot += va * vb;
+                        na += va * va;
+                        nb += vb * vb;
+                    }
+                }
+            }
+            c += 1;
+        }
+        if metric == "euclidean" {
+            out.push(sqrt(s));
+        } else {
+            if metric == "cosine" {
+                if na == 0.0 or nb == 0.0 {
+                    out.push(1.0);
+                } else {
+                    out.push(1.0 - dot / (sqrt(na) * sqrt(nb)));
+                }
+            } else {
+                out.push(s);
+            }
+        }
+        i += 1;
+    }
+    return out;
+}

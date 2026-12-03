@@ -1,6 +1,6 @@
 # SPID3R ML
 
-**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 155 classes (128 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 326 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
+**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 160 classes (133 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 336 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
 
 ```spid3r
 import "bhalu/lib" as ml;
@@ -119,16 +119,16 @@ let sweep = k_sweep(X, 2, 8, 42);
 | module | classes | contents |
 |---|---:|---|
 | `preprocessing` | 22 | 7 scalers, 6 encoders, 4 imputers, polynomial/binning/binariser/function wrappers |
-| `regression` | 20 | linear, ridge, lasso, elastic net, Bayesian ridge, SGD, Huber, RANSAC, Theil-Sen, quantile, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVR, Gaussian process |
+| `regression` | 22 | linear, ridge, ridge-CV, lasso, elastic net, Bayesian ridge, SGD, Huber, RANSAC, Theil-Sen, quantile, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVR, Gaussian process, multi-output |
 | `classification` | 26 | logistic, ridge, perceptron, SGD, passive-aggressive, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVC, linear SVC, kernel SVM, 5 naive Bayes, LDA, QDA, GP classifier, multi-output, one-vs-rest, calibration |
 | `cluster` | 15 | k-means, mini-batch k-means, k-medoids, DBSCAN, HDBSCAN, OPTICS, agglomerative, hierarchical, spectral, mean shift, affinity propagation, BIRCH, Gaussian mixture, fuzzy c-means, bisecting k-means |
 | `ensemble` | 10 | bagging, voting, stacking, blending, random subspace — classifier and regressor variants |
 | `decomposition` | 10 | PCA, incremental PCA, kernel PCA, sparse PCA, truncated SVD, FastICA, factor analysis, NMF, random projection, feature agglomeration |
 | `feature` | 11 | interaction features, crosses, extractor, categorical transformer, variance threshold, select-k-best, select-percentile, select-from-model, RFE, RFECV, sequential selection |
-| `model_selection` | 10 | 6 splitters, grid / random / halving / Bayesian search |
+| `model_selection` | 13 | 9 splitters (incl. time-series and grouped-stratified), grid / random / halving / Bayesian search, permutation testing |
 | `anomaly` | 9 | isolation forest, LOF, one-class SVM, elliptic envelope, HBOS, COPOD, ECOD, Mahalanobis, k-NN distance |
 | `pipeline` | 5 | `Pipeline`, `FeatureUnion`, `ColumnTransformer`, `LambdaTransformer`, `CachedTransformer` |
-| `metrics` | — | 40+ classification, regression and clustering scores |
+| `metrics` | — | 50+ classification, regression and clustering scores |
 | `explain` | — | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
 | `persistence` | — | versioned, checksummed, code-free text model format |
 | `neural` | 4 | `CharTokenizer`, causal self-attention with a hand-written backward pass, a pre-norm transformer block, `GPT` |
@@ -136,7 +136,7 @@ let sweep = k_sweep(X, 2, 8, 42);
 | `core` | 6 | validation and the estimator hierarchy |
 | `utils` | 2 | `RandomState`, array helpers, distances, kernels, sampling, CV indices |
 
-155 classes and 380 module-level functions in total; 326 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
+160 classes and 390 module-level functions in total; 336 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
 
 ## The estimator protocol
 
@@ -291,12 +291,12 @@ model — see [limitations](documentation/limitations.md#the-transformer-is-toy-
 ## Tests and benchmarks
 
 ```bash
-python tools/run_tests.py           # all 18 suites
+python tools/run_tests.py           # all 19 suites
 python tools/run_tests.py reg pipe  # name filters
 python tools/run_tests.py -v        # verbose
 ```
 
-18 suites, 70 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
+19 suites, ~75 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
 
 ```bash
 spid3r run benchmarks/run_benchmarks.mt   # Markdown table of fit/predict times
@@ -339,7 +339,7 @@ bhalu/
 │   ├── decomposition.mt      10 transformers
 │   ├── feature.mt            scorers, selectors, importance
 │   ├── model_selection.mt    splitters, CV, search
-│   ├── metrics.mt            40+ scores
+│   ├── metrics.mt            50+ scores
 │   ├── anomaly.mt            9 detectors
 │   ├── pipeline.mt           Pipeline, FeatureUnion, ColumnTransformer
 │   ├── explain.mt            importance, SHAP, LIME, PDP
@@ -349,7 +349,7 @@ bhalu/
 │   ├── lib.mt                public facade (generated)
 │   ├── cli.mt                the `bhalu` binary
 │   └── README.md             layer map, module index, conventions
-├── tests/                    18 suites — index in tests/README.md
+├── tests/                    19 suites — index in tests/README.md
 ├── examples/                 6 runnable scripts — index in examples/README.md
 ├── benchmarks/               runner + committed results — index in benchmarks/README.md
 ├── documentation/

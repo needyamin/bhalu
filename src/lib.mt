@@ -563,6 +563,27 @@ public fn fowlkes_mallows_score(labels_true, labels_pred) -> float {
 public fn multioutput_accuracy_score(Y_true, Y_pred) -> float {
     return met.multioutput_accuracy_score(Y_true, Y_pred);
 }
+public fn calibration_curve(y_true, y_prob, n_bins: int = 5, strategy: string = "uniform") -> map {
+    return met.calibration_curve(y_true, y_prob, n_bins, strategy);
+}
+public fn hamming_loss(y_true, y_pred) -> float {
+    return met.hamming_loss(y_true, y_pred);
+}
+public fn jaccard_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0, labels = null) -> float {
+    return met.jaccard_score(y_true, y_pred, average, pos_label, labels);
+}
+public fn hinge_loss(y_true, pred_decision, labels = null) -> float {
+    return met.hinge_loss(y_true, pred_decision, labels);
+}
+public fn mean_gamma_deviance(y_true, y_pred) -> float {
+    return met.mean_gamma_deviance(y_true, y_pred);
+}
+public fn cosine_similarity(X1, X2 = null) {
+    return met.cosine_similarity(X1, X2);
+}
+public fn paired_distances(X1, X2, metric: string = "euclidean") -> list {
+    return met.paired_distances(X1, X2, metric);
+}
 
 // ---------------------------------------------------------------------------
 // preprocessing.mt
@@ -847,6 +868,9 @@ public fn list_of_values(a) -> list {
 public fn combinations(n: int, k: int) -> list {
     return ms.combinations(n, k);
 }
+public fn stratified_group_rows(y, groups: list) -> list {
+    return ms.stratified_group_rows(y, groups);
+}
 public fn score_estimator(est, X, y, scoring: string) -> float {
     return ms.score_estimator(est, X, y, scoring);
 }
@@ -864,8 +888,17 @@ public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
                          groups = null) -> map {
     return ms.cross_validate(est, X, y, cv, scoring, groups);
 }
-public fn cross_val_predict(est, X, y = null, cv = 5) {
-    return ms.cross_val_predict(est, X, y, cv);
+public fn cross_val_predict(est, X, y = null, cv = 5, method: string = "predict",
+                            groups = null) {
+    return ms.cross_val_predict(est, X, y, cv, method, groups);
+}
+public fn unique_labels_sorted(xs: list) -> list {
+    return ms.unique_labels_sorted(xs);
+}
+public fn permutation_test_score(est, X, y, cv = 5, scoring = null,
+                                 groups = null, n_permutations: int = 100,
+                                 random_state = null) -> map {
+    return ms.permutation_test_score(est, X, y, cv, scoring, groups, n_permutations, random_state);
 }
 public fn resolve_folds(cv, n: int, y = null, groups = null) -> list {
     return ms.resolve_folds(cv, n, y, groups);

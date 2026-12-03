@@ -262,6 +262,7 @@ public class BaseEstimator {
     public let b_: any;
     public let base_: any;
     public let best_estimator_: any;
+    public let best_index_: any;
     public let best_params_: any;
     public let best_score_: any;
     public let bin_edges_: any;
@@ -355,6 +356,7 @@ public class BaseEstimator {
     public let n_noise_: any;
     public let n_outliers_: any;
     public let n_output_features_: any;
+    public let n_outputs_: any;
     public let n_samples_seen_: any;
     public let n_support_: any;
     public let n_transform_steps_: any;
@@ -377,6 +379,7 @@ public class BaseEstimator {
     public let reachability_: any;
     public let reconstruction_err_: any;
     public let references_: any;
+    public let refit_time_: any;
     public let remainder_columns_: any;
     public let rotations_: any;
     public let scale_: any;
@@ -439,6 +442,9 @@ public class BaseEstimator {
         }
         if self.best_estimator_ != null {
             out["best_estimator_"] = self.best_estimator_;
+        }
+        if self.best_index_ != null {
+            out["best_index_"] = self.best_index_;
         }
         if self.best_params_ != null {
             out["best_params_"] = self.best_params_;
@@ -719,6 +725,9 @@ public class BaseEstimator {
         if self.n_output_features_ != null {
             out["n_output_features_"] = self.n_output_features_;
         }
+        if self.n_outputs_ != null {
+            out["n_outputs_"] = self.n_outputs_;
+        }
         if self.n_samples_seen_ != null {
             out["n_samples_seen_"] = self.n_samples_seen_;
         }
@@ -784,6 +793,9 @@ public class BaseEstimator {
         }
         if self.references_ != null {
             out["references_"] = self.references_;
+        }
+        if self.refit_time_ != null {
+            out["refit_time_"] = self.refit_time_;
         }
         if self.remainder_columns_ != null {
             out["remainder_columns_"] = self.remainder_columns_;
@@ -915,6 +927,9 @@ public class BaseEstimator {
         }
         if m.has("best_estimator_") {
             self.best_estimator_ = m["best_estimator_"];
+        }
+        if m.has("best_index_") {
+            self.best_index_ = m["best_index_"];
         }
         if m.has("best_params_") {
             self.best_params_ = m["best_params_"];
@@ -1192,6 +1207,9 @@ public class BaseEstimator {
         if m.has("n_outliers_") {
             self.n_outliers_ = m["n_outliers_"];
         }
+        if m.has("n_outputs_") {
+            self.n_outputs_ = m["n_outputs_"];
+        }
         if m.has("n_output_features_") {
             self.n_output_features_ = m["n_output_features_"];
         }
@@ -1260,6 +1278,9 @@ public class BaseEstimator {
         }
         if m.has("references_") {
             self.references_ = m["references_"];
+        }
+        if m.has("refit_time_") {
+            self.refit_time_ = m["refit_time_"];
         }
         if m.has("remainder_columns_") {
             self.remainder_columns_ = m["remainder_columns_"];

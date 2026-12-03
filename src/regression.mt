@@ -3341,3 +3341,275 @@ fn gp_log_marginal(X, yc: list, kind: string, ls: float, noise: float) -> float 
     }
     return -0.5 * quad - logdet - 0.5 * float(n) * ln(6.283185307179586);
 }
+
+// ---------------------------------------------------------------------------
+// phase-1 additions: RidgeCV and MultiOutputRegressor
+// ---------------------------------------------------------------------------
+
+/// Ridge with built-in alpha selection by k-fold cross-validation.
+///
+/// `alphas` (default: 10 log-spaced values from 1e-3 to 1e3) are each scored by
+/// `cv`-fold cross-validated mean squared error; the alpha with the best mean
+/// refits the full sample. The chosen alpha lands in `alpha_`, the per-alpha
+/// mean NEGATIVE MSE in `cv_scores_` (higher is better, matching this
+/// package's scorer convention).
+///
+/// Difference from sklearn, documented in algorithms.md: sklearn's default is
+/// the efficient leave-one-out route; this class uses plain k-fold CV, which
+/// costs `cv` ridge fits per candidate but shares the exact same machinery as
+/// `Ridge`, so the fitted coefficients are identical for the chosen alpha.
+public class RidgeCV extends BaseRegressor {
+    /// The alpha chosen by cross-validation.
+    public let alpha_: float;
+    /// Mean negated MSE per candidate alpha, in `alphas` order.
+    public let cv_scores_: list;
+
+    fn new(alphas = null, fit_intercept: bool = true, cv: int = 5,
+           random_state = null) {
+        self._init_reg("RidgeCV");
+        self._params = map(
+            "alphas", alphas,
+            "fit_intercept", fit_intercept,
+            "cv", cv,
+            "random_state", random_state
+        );
+        self.alpha_ = 0.0;
+        self.cv_scores_ = list();
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("RidgeCV.fit", X, y);
+        let Xa = d0["X"];
+        let ya = d0["y"];
+        let n = Xa.shape[0];
+        let alphas = self._params["alphas"];
+        if alphas == null {
+            alphas = list();
+            let i = 0;
+            while i < 10 {
+                alphas.push(u.pow_scalar(10.0, -3.0 + float(i) * 6.0 / 9.0));
+                i += 1;
+            }
+        }
+        let cv = int(self._params["cv"]);
+        if cv < 2 {
+            throw "RidgeCV.fit: cv must be >= 2";
+        }
+        if len(alphas) == 0 {
+            throw "RidgeCV.fit: alphas must be a non-empty list";
+        }
+        let folds = u.kfold_indices(n, cv, true,
+                                    u.random_state(self._params["random_state"]));
+        let scores = list();
+        let best_a = alphas[0];
+        let best_s = -1.0e18;
+        let a = 0;
+        while a < len(alphas) {
+            let alpha = float(alphas[a]);
+            if alpha <= 0.0 {
+                throw "RidgeCV.fit: alphas must be positive, got " + string(alpha);
+            }
+            let total = 0.0;
+            let cnt = 0;
+            let f = 0;
+            while f < len(folds) {
+                let te = folds[f];
+                let tr = list();
+                let g = 0;
+                while g < len(folds) {
+                    if g != f {
+                        let q = 0;
+                        while q < len(folds[g]) {
+                            tr.push(folds[g][q]);
+                            q += 1;
+                        }
+                    }
+                    g += 1;
+                }
+                let cand = Ridge(alpha, self._params["fit_intercept"]);
+                let wtr = null;
+                if sample_weight != null {
+                    // sample_weight is a plain list
+                    wtr = list();
+                    let q = 0;
+                    while q < len(tr) {
+                        wtr.push(sample_weight[tr[q]]);
+                        q += 1;
+                    }
+                }
+                cand.fit(u.take_rows(Xa, tr), u.from_list(labels_at(ya, tr)),
+                         wtr);
+                let p = cand.predict(u.take_rows(Xa, te));
+                let q = 0;
+                while q < len(te) {
+                    let dv = p.data[q] - ya.data[te[q]];
+                    total += dv * dv;
+                    q += 1;
+                }
+                cnt += len(te);
+                f += 1;
+            }
+            let s = -u.safe_div(total, float(cnt));
+            scores.push(s);
+            if s > best_s {
+                best_s = s;
+                best_a = alpha;
+            }
+            a += 1;
+        }
+        let final = Ridge(best_a, self._params["fit_intercept"]);
+        final.fit(Xa, ya, sample_weight);
+        self.coef_ = final.coef_;
+        self.intercept_ = final.intercept_;
+        self.alpha_ = best_a;
+        self.cv_scores_ = scores;
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("RidgeCV.predict", X);
+        core.check_n_features("RidgeCV.predict", self, Xa);
+        return linear_predict(Xa, self.coef_, self.intercept_, false);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new RidgeCV());
+    }
+}
+
+/// Values of a 1-D NDArray at the given row indices (local helper).
+fn labels_at(a, idx: list) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(idx) {
+        out.push(a.data[idx[i]]);
+        i += 1;
+    }
+    return out;
+}
+
+/// Runs one regressor per target column of a (n, k) response matrix.
+///
+/// The mirror of `MultiOutputClassifier`: `y` may be a 2-D NDArray (rows are
+/// samples, columns are outputs) or a 1-D NDArray / list (treated as a single
+/// output). Fitted clones land in `estimators_`; the output count in
+/// `n_outputs_`.
+public class MultiOutputRegressor extends BaseRegressor {
+    /// One fitted clone of the base estimator per output column.
+    public let estimators_: list;
+    /// Number of output columns seen during fit.
+    public let n_outputs_: int;
+
+    fn new(estimator = null) {
+        self._init_reg("MultiOutputRegressor");
+        self._params = map("estimator", estimator);
+        self.estimators_ = list();
+        self.n_outputs_ = 0;
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let Xa = core.check_X("MultiOutputRegressor.fit", X);
+        if y == null {
+            throw "MultiOutputRegressor.fit: y is required";
+        }
+        let Y = core.to_2d(y, "MultiOutputRegressor.fit");
+        if Y.shape[0] != Xa.shape[0] {
+            throw "MultiOutputRegressor.fit: X and y have different sample counts";
+        }
+        let base = self._params["estimator"];
+        if base == null {
+            throw "MultiOutputRegressor.fit: estimator is required (e.g. Ridge(1.0))";
+        }
+        let n_out = Y.shape[1];
+        let n = Y.shape[0];
+        let models = list();
+        let c = 0;
+        while c < n_out {
+            let col = list();
+            let i = 0;
+            while i < n {
+                col.push(Y.data[i * n_out + c]);
+                i += 1;
+            }
+            let m = base.clone();
+            m.fit(Xa, u.from_list(col), sample_weight);
+            models.push(m);
+            c += 1;
+        }
+        self.estimators_ = models;
+        self.n_outputs_ = n_out;
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    /// (n, k) predictions — column c comes from `estimators_[c]`.
+    public fn predict(self, X) {
+        let Xa = core.check_X("MultiOutputRegressor.predict", X);
+        core.check_n_features("MultiOutputRegressor.predict", self, Xa);
+        let n = Xa.shape[0];
+        let k = len(self.estimators_);
+        let res = list();
+        let c = 0;
+        while c < k {
+            let p = self.estimators_[c].predict(Xa);
+            let i = 0;
+            while i < n {
+                res.push(p.data[i]);
+                i += 1;
+            }
+            c += 1;
+        }
+        // column-major pushes above -> transpose into row-major (n, k)
+        let out = list();
+        let r = 0;
+        while r < n {
+            let c2 = 0;
+            while c2 < k {
+                out.push(res[c2 * n + r]);
+                c2 += 1;
+            }
+            r += 1;
+        }
+        return new NDArray(list(n, k), out, "float");
+    }
+
+    /// Mean R^2 across output columns.
+    public fn score(self, X, y) -> float {
+        let Y = core.to_2d(y, "MultiOutputRegressor.score");
+        let P = self.predict(X);
+        let n = Y.shape[0];
+        let k = Y.shape[1];
+        let acc = 0.0;
+        let c = 0;
+        while c < k {
+            // per-column R^2
+            let sse = 0.0;
+            let mean = 0.0;
+            let i = 0;
+            while i < n {
+                let dv = P.data[i * k + c] - Y.data[i * k + c];
+                sse += dv * dv;
+                mean += Y.data[i * k + c];
+                i += 1;
+            }
+            mean = u.safe_div(mean, float(n));
+            let sst = 0.0;
+            i = 0;
+            while i < n {
+                let dv = Y.data[i * k + c] - mean;
+                sst += dv * dv;
+                i += 1;
+            }
+            acc += 1.0 - u.safe_div(sse, sst);
+            c += 1;
+        }
+        return acc / float(k);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new MultiOutputRegressor());
+    }
+}

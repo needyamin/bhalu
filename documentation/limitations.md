@@ -230,6 +230,15 @@ plain ASCII with `\n` line endings and no endianness-dependent fields.
 estimator means adding a factory to `default_registry()`, otherwise its saved
 files cannot be loaded.
 
+## Streaming and partial fit
+
+`MiniBatchKMeans.partial_fit` runs one mini-batch step per call. The **first**
+call initialises every centre from that chunk alone, so a stream whose first
+chunk carries only one cluster cannot discover the others — exactly the
+caveat sklearn documents. Interleave the stream, or buffer a representative
+first batch. `labels_` stays unset after `partial_fit` (use `predict`);
+`inertia_` refers to the most recent chunk against the updated centres.
+
 ## What is not implemented
 
 | Missing | Consequence |

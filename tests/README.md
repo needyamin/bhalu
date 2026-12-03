@@ -1,4 +1,4 @@
-# `tests/` — 18 suites, one per module
+# `tests/` — 19 suites, one per module
 
 Each `test_*.mt` is a standalone Spid3r program with a `fn main()`. A non-zero
 exit code means failure; there is no test framework, no fixtures and no mocking.
@@ -22,7 +22,7 @@ These are **smoke tests first**. A suite constructs every estimator in its modul
 with non-degenerate parameters, fits it on deterministic synthetic data, calls
 `predict`/`transform`/`score`, and lets any runtime error fail the run. That is a
 deliberately broad net: it catches missing methods, shape mistakes, uninitialised
-fitted attributes and crashes across all 155 classes on every run.
+fitted attributes and crashes across all 160 classes on every run.
 
 On top of that, a few suites assert the invariants that would otherwise regress
 silently — the ones where "it ran" is not evidence of correctness:
@@ -34,6 +34,7 @@ silently — the ones where "it ran" is not evidence of correctness:
 | `test_ms.mt` | 12 | default scoring is R² for regressors and accuracy for classifiers; a fitted search reports `is_fitted()`, `family()` and predicts |
 | `test_pers.mt` | 4 | save/load round-trip preserves predictions; a corrupt checksum is rejected; a non-persistable class is refused *before* a file is written |
 | `test_expl.mt` | 4 | SHAP additivity holds to `1e-9` on both the sampling and the tree path |
+| `test_phase1.mt` | ~30 | the Phase-1 parity additions: calibration curve bins and ranges, exact loss values (hamming, jaccard, hinge, gamma deviance), pairwise distances, no-leakage time-series folds, group-safe splits, OOF probability rows summing to 1, permutation p-value bounds, `best_index_`/`best_params_` agreement, RidgeCV plane recovery, `MultiOutputRegressor` score and shape, bit-identical persistence of both new estimators, streamed mini-batch k-means recovering the three blobs |
 
 `test_plot.mt` and `test_neural.mt` are the two suites closer to real unit tests
 than smoke tests: hand-derived backpropagation is exactly the kind of code that runs happily

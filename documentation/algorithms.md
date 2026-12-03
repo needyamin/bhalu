@@ -51,6 +51,8 @@ deliberate trade-off; anything marked **exact** is solved to convergence.
 | `LinearRegression` | normal equations + `ll.solve` | falls back to `ll.lstsq` when the Gram matrix is numerically singular; **exact** |
 | `PolynomialRegression` | expand to `degree`, then OLS | a thin wrapper, not a separate solver |
 | `Ridge` | `(XᵀX + αI)⁻¹Xᵀy` | **exact**; `alpha` can be 0, which degenerates to OLS |
+| `RidgeCV` | k-fold CV over the `alphas` grid (default 10 log-spaced values, 1e-3 … 1e3), then one exact ridge refit at the winner | the chosen alpha is in `alpha_`, per-alpha mean negated MSE in `cv_scores_`. Difference from sklearn, which defaults to the efficient leave-one-out route: same fitted coefficients for the chosen alpha, but selection is k-fold (`cv` parameter, fixed seed) |
+| `MultiOutputRegressor` | one independent clone of the base regressor per target column | `score` averages per-column R²; bit-identical persistence (the clones ride inside `estimators_`) |
 | `Lasso` | coordinate descent, soft-threshold | `n_iter_` reports the passes taken |
 | `ElasticNet` | coordinate descent with the `l1_ratio` mix | |
 | `BayesianRidge` | MacKay evidence approximation, α and λ re-estimated each pass | returns `alpha_` / `lambda_` |
@@ -168,15 +170,29 @@ categorical ones, which makes it safe as a pipeline step.
 ## Model selection
 
 **Splitters** — `KFold`, `StratifiedKFold`, `RepeatedKFold`, `LeaveOneOut`,
-`LeavePOut`, `GroupKFold`. Each returns a list of `map("train", …, "test", …)`
-index pairs. `LeavePOut` is combinatorial and will refuse an implausible
-combination rather than exhaust memory.
+`LeavePOut`, `GroupKFold`, `TimeSeriesSplit`, `GroupShuffleSplit`,
+`StratifiedGroupKFold`. Each returns a list of
+`map("train_index", …, "test_index", …)` index pairs. `LeavePOut` is
+combinatorial and will refuse an implausible combination rather than exhaust
+memory. `TimeSeriesSplit` builds expanding windows that train strictly on the
+past. `StratifiedGroupKFold` is a **greedy** assignment — largest group first,
+to the bucket whose size and class mix it balances best — not sklearn's exact
+solver; fold sizes can differ by a group or two, and every fold is guaranteed
+non-empty. It consumes `stratified_group_rows(y, groups)` rows.
 
 **Cross-validation** — `cross_val_score` returns the list of fold scores;
 `cross_validate` returns a map with `test_score`, `mean`, `std`, `fit_time`,
-`score_time`; `cross_val_predict` returns the stacked out-of-fold predictions.
+`score_time`; `cross_val_predict` returns the stacked out-of-fold predictions;
+`method = "predict_proba"` additionally aligns every fold's probability
+columns to the sorted unique labels of `y` (folds that never saw a class emit
+0.0 in that column — the same convention as sklearn).
+`permutation_test_score` refits `n_permutations` times on label-shuffled
+copies and reports `score`, `pvalue = (1 + hits) / (1 + n_permutations)`, and
+the null distribution.
 `learning_curve` sweeps the training-set size and reports mean and standard
-deviation of the train and test score.
+deviation of the train and test score. All four search objects expose
+`best_index_` (position of the winner in their result table) and
+`refit_time_` (final-refit milliseconds).
 
 **Search** — `GridSearchCV` is exhaustive; `RandomizedSearchCV` samples from
 distributions; `HalvingGridSearchCV` runs successive halving (many candidates on
@@ -190,6 +206,15 @@ score is not contaminated by the inner model selection.
 `"neg_mean_squared_error"`, …) or a callable `fn(y_true, y_pred)`.
 
 ## Metrics
+
+**Phase-1 additions.** `calibration_curve` bins predicted probabilities
+(`strategy` = `"uniform"` or `"quantile"`) and reports the observed positive
+rate per bin — the reliability data behind a calibration plot. `hinge_loss`
+is **binary only** (labels map to −1/+1; multiclass hinge is not provided).
+`jaccard_score` supports binary / micro / macro / weighted averaging.
+`mean_gamma_deviance` requires strictly positive values on both sides.
+`cosine_similarity` returns the full cross matrix; `paired_distances` compares
+corresponding rows (euclidean / manhattan / cosine / chebyshev).
 
 **Classification** — `accuracy_score`, `balanced_accuracy_score`,
 `precision_score`, `recall_score`, `f1_score`, `fbeta_score`,

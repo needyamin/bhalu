@@ -440,6 +440,8 @@ public fn default_registry() -> map {
     r["LinearRegression"] = fn() { return reg.LinearRegression(); };
     r["PolynomialRegression"] = fn() { return reg.PolynomialRegression(); };
     r["Ridge"] = fn() { return reg.Ridge(); };
+    r["RidgeCV"] = fn() { return reg.RidgeCV(); };
+    r["MultiOutputRegressor"] = fn() { return reg.MultiOutputRegressor(); };
     r["Lasso"] = fn() { return reg.Lasso(); };
     r["ElasticNet"] = fn() { return reg.ElasticNet(); };
     r["BayesianRidge"] = fn() { return reg.BayesianRidge(); };

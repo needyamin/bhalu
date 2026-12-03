@@ -3,8 +3,8 @@
 Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
-- 155 classes (estimators, transformers, splitters, search objects, bases)
-- 380 module-level functions, 326 of them re-exported by `ml/lib`
+- 160 classes (estimators, transformers, splitters, search objects, bases)
+- 390 module-level functions, 336 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -28,14 +28,14 @@ checker can resolve the name in return annotations.
 - [Utilities](#utilities) — random state, array helpers, distances, kernels, sampling, CV indices (2 classes, 73 functions)
 - [Core](#core) — validation and the estimator hierarchy (6 classes, 24 functions)
 - [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (22 classes, 4 functions)
-- [Regression](#regression) — continuous-target estimators (20 classes, 5 functions)
+- [Regression](#regression) — continuous-target estimators (22 classes, 5 functions)
 - [Classification](#classification) — discrete-target estimators (26 classes, 4 functions)
 - [Clustering](#clustering) — unsupervised partitioning (15 classes, 24 functions)
 - [Ensemble](#ensemble) — voting, bagging, stacking, boosting (10 classes, 11 functions)
 - [Decomposition](#decomposition) — linear and manifold dimensionality reduction (10 classes, 9 functions)
 - [Feature engineering](#feature-engineering) — scoring, selection, importance (11 classes, 15 functions)
-- [Model selection](#model-selection) — splitters, cross-validation, search (10 classes, 30 functions)
-- [Metrics](#metrics) — classification, regression and clustering scores (0 classes, 71 functions)
+- [Model selection](#model-selection) — splitters, cross-validation, search (13 classes, 33 functions)
+- [Metrics](#metrics) — classification, regression and clustering scores (0 classes, 78 functions)
 - [Anomaly detection](#anomaly-detection) — outlier and novelty detectors (9 classes, 15 functions)
 - [Pipelines](#pipelines) — composition, caching, column routing (5 classes, 15 functions)
 - [Explainability](#explainability) — importance, SHAP, LIME, partial dependence (0 classes, 15 functions)
@@ -1044,6 +1044,8 @@ Ridge regression with an unpenalised intercept, solved on the normal equations w
 | `KNeighborsRegressor` | `BaseRegressor` | `n_neighbors=5, weights="uniform", metric="euclidean", p=2.0` |
 | `SVR` | `BaseRegressor` | `kernel="rbf", C=1.0, epsilon=0.1, gamma="scale", degree=3, coef0=0.0, tol=1.0e-3, max_iter=-1` |
 | `GaussianProcessRegressor` | `BaseRegressor` | `kernel="rbf", length_scale=1.0, alpha=1.0e-10, normalize_y=false, optimizer=true` |
+| `RidgeCV` | `BaseRegressor` | `alphas=null, fit_intercept=true, cv=5, random_state=null` |
+| `MultiOutputRegressor` | `BaseRegressor` | `estimator=null` |
 
 #### `LinearRegression`
 
@@ -1273,6 +1275,27 @@ GaussianProcessRegressor(kernel: string = "rbf", length_scale: float = 1.0, alph
 Methods beyond the estimator protocol:
 
 - `predict_std(X)`
+
+#### `RidgeCV`
+
+Extends `BaseRegressor`.
+
+Ridge with built-in alpha selection by k-fold cross-validation. `alphas` (default: 10 log-spaced values from 1e-3 to 1e3) are each scored by `cv`-fold cross-validated mean squared error; the alpha with the best mean refits the full sample. The chosen alpha lands in `alpha_`, the per-alpha mean NEGATIVE MSE in `cv_scores_` (higher is better, matching this package's scorer convention). Difference from sklearn, documented in algorithms.md: sklearn's default is the efficient leave-one-out route; this class uses plain k-fold CV, which costs `cv` ridge fits per candidate but shares the exact same machinery as `Ridge`, so the fitted coefficients are identical for the chosen alpha.
+
+```spid3r
+RidgeCV(alphas = null, fit_intercept: bool = true, cv: int = 5,
+           random_state = null)
+```
+
+#### `MultiOutputRegressor`
+
+Extends `BaseRegressor`.
+
+Runs one regressor per target column of a (n, k) response matrix. The mirror of `MultiOutputClassifier`: `y` may be a 2-D NDArray (rows are samples, columns are outputs) or a 1-D NDArray / list (treated as a single output). Fitted clones land in `estimators_`; the output count in `n_outputs_`.
+
+```spid3r
+MultiOutputRegressor(estimator = null)
+```
 
 ### Functions
 
@@ -1700,6 +1723,10 @@ MiniBatchKMeans(n_clusters: int = 8, max_iter: int = 100, batch_size: int = 1024
            tol: float = 1.0e-4, n_init: int = 3, init: string = "k-means++",
            random_state = null)
 ```
+
+Methods beyond the estimator protocol:
+
+- `partial_fit(X, y=null)`
 
 #### `KMedoids`
 
@@ -2691,6 +2718,9 @@ Ranked feature importances of a fitted estimator. Returns a list of `map("featur
 | `LeaveOneOut` | — | `—` |
 | `LeavePOut` | — | `p=1` |
 | `GroupKFold` | — | `n_splits=5` |
+| `TimeSeriesSplit` | — | `n_splits=5, test_size=null` |
+| `GroupShuffleSplit` | — | `n_splits=1, test_size=0.25, random_state=null` |
+| `StratifiedGroupKFold` | — | `n_splits=5` |
 | `GridSearchCV` | `BaseEstimator` | `estimator, param_grid, cv=5, scoring=null, refit=true` |
 | `RandomizedSearchCV` | `BaseEstimator` | `estimator, param_distributions, n_iter=10, cv=5, scoring=null, refit=true, random_state=null` |
 | `HalvingGridSearchCV` | `BaseEstimator` | `estimator, param_grid, cv=3, scoring=null, factor=3, min_resources=0.3, max_resources=1.0, refit=true, random_state=null` |
@@ -2768,6 +2798,45 @@ GroupKFold(n_splits: int = 5)
 Methods beyond the estimator protocol:
 
 - `split(groups)`
+- `get_n_splits()`
+
+#### `TimeSeriesSplit`
+
+Expanding-window splitter class: every fold trains on the past and tests on the immediately following block. Wraps the same logic as the `time_series_split` function, but as a `.split(...)` object so `cross_val_score` / `cross_validate` / the search classes accept it via `resolve_folds` (`cv = TimeSeriesSplit(5)`).
+
+```spid3r
+TimeSeriesSplit(n_splits: int = 5, test_size = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `split(n)`
+- `get_n_splits()`
+
+#### `GroupShuffleSplit`
+
+Random group-wise split: whole groups land on the test side, everything else on the train side. Wraps the `group_split` index logic as a splitter class; pass it through `cv =` and set `groups =` on the call.
+
+```spid3r
+GroupShuffleSplit(n_splits: int = 1, test_size: float = 0.25, random_state = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `split(groups)`
+- `get_n_splits()`
+
+#### `StratifiedGroupKFold`
+
+K-fold that keeps every group inside a single fold AND keeps the class ratio roughly constant per fold. Groups are assigned round-robin, largest group first, choosing the bucket whose class mix is furthest from the global mix — a greedy stratification, not sklearn's exact solver (the difference is documented in algorithms.md).
+
+```spid3r
+StratifiedGroupKFold(n_splits: int = 5)
+```
+
+Methods beyond the estimator protocol:
+
+- `split(rows)`
 - `get_n_splits()`
 
 #### `GridSearchCV`
@@ -2890,6 +2959,12 @@ ml.combinations(n: int, k: int) -> list
 All `k`-subsets of `0..n-1`, in lexicographic order.
 
 ```spid3r
+ml.stratified_group_rows(y, groups: list) -> list
+```
+
+Helper for `StratifiedGroupKFold.split`: zip row labels and groups into the row maps it expects.
+
+```spid3r
 ml.score_estimator(est, X, y, scoring: string) -> float
 ```
 
@@ -2922,10 +2997,25 @@ ml.cross_validate(est, X, y = null, cv = 5, scoring = null,
 Cross-validation returning both the scores and per-fold timings.
 
 ```spid3r
-ml.cross_val_predict(est, X, y = null, cv = 5)
+ml.cross_val_predict(est, X, y = null, cv = 5, method: string = "predict",
+                            groups = null)
 ```
 
-Out-of-fold predictions, useful for stacking and residual analysis.
+Out-of-fold predictions, useful for stacking and residual analysis. `method` selects what each fold's fitted clone produces: - `"predict"` (default): class labels or values, returned as a 1-D NDArray; - `"predict_proba"`: (n, k) matrix whose columns are aligned to the sorted unique labels of `y` — folds that never saw a class emit 0.0 in that column (this is what enables hand-rolled OOF stacking and calibration); - `"decision_function"`: 1-D margins.
+
+```spid3r
+ml.unique_labels_sorted(xs: list) -> list
+```
+
+Sorted unique labels of a plain list (`u.unique_floats` already sorts).
+
+```spid3r
+ml.permutation_test_score(est, X, y, cv = 5, scoring = null,
+                                 groups = null, n_permutations: int = 100,
+                                 random_state = null) -> map
+```
+
+Permutation significance test: compares the true cross-validated score against the score distribution under shuffled labels. Returns a map: - `score` — the real mean CV score; - `pvalue` — (1 + #{permuted mean >= score}) / (1 + n_permutations); - `permutation_scores` — the per-permutation means; - `null_mean`, `null_std` — their distribution. A small pvalue means the model genuinely uses the label structure.
 
 ```spid3r
 ml.resolve_folds(cv, n: int, y = null, groups = null) -> list
@@ -3418,6 +3508,48 @@ ml.multioutput_accuracy_score(Y_true, Y_pred) -> float
 ```
 
 Accuracy computed independently per output column and averaged.
+
+```spid3r
+ml.calibration_curve(y_true, y_prob, n_bins: int = 5, strategy: string = "uniform") -> map
+```
+
+Reliability data for a probability classifier: bin the predicted probabilities, then report the mean predicted probability and the observed positive fraction per bin. `strategy` is `"uniform"` (equal-width bins) or `"quantile"` (equal-count bins). Returns a map with keys `prob_true`, `prob_pred` (both float lists, one entry per non-empty bin) and `bin_edges` (float list of length n_bins + 1 — the bin boundaries actually used). Works with `plot_calibration`-style figures by plotting `prob_pred` against `prob_true`; the diagonal is perfect calibration.
+
+```spid3r
+ml.hamming_loss(y_true, y_pred) -> float
+```
+
+Fraction of labels that differ. For single-label classification this is `1 - accuracy_score`; it is also the multilabel form (pass label lists, one entry per sample per output, or call it per output like sklearn does).
+
+```spid3r
+ml.jaccard_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0, labels = null) -> float
+```
+
+Jaccard similarity of the label sets. With the default `average = "binary"` and `pos_label`, a single TP/(TP+FP+FN) score. `"macro"` / `"weighted"` average the per-class Jaccard (zero-division classes contribute 0, matching sklearn); `"micro"` pools the counts.
+
+```spid3r
+ml.hinge_loss(y_true, pred_decision, labels = null) -> float
+```
+
+Binary hinge loss. `y_true` holds the two class labels; `pred_decision` holds margin-style scores (positive = second label). With `labels = null` the two labels are taken from the sorted unique values of `y_true` and mapped to {-1, +1}; pass `labels = list(lo, hi)` to control the mapping. Multiclass hinge is not provided — see limitations.md.
+
+```spid3r
+ml.mean_gamma_deviance(y_true, y_pred) -> float
+```
+
+Mean Gamma deviance: `2 * mean( ln(mu / y) + y / mu - 1 )` with `mu = y_pred`. Strictly positive on both sides — zeros throw, matching the honest positivity requirement of the Gamma family.
+
+```spid3r
+ml.cosine_similarity(X1, X2 = null)
+```
+
+Cosine similarity matrix. `X1` / `X2` are 1-D vectors or 2-D NDArrays (rows are samples); a 1-D input is treated as a single row. Returns an (n1, n2) NDArray; zero rows map to similarity 0 (sklearn's convention).
+
+```spid3r
+ml.paired_distances(X1, X2, metric: string = "euclidean") -> list
+```
+
+Element-wise distances between corresponding rows of `X1` and `X2` (paired, not the cross matrix). `metric` is `"euclidean"`, `"manhattan"`, `"cosine"` or `"chebyshev"`.
 
 ## Anomaly detection
 
