@@ -52,6 +52,7 @@ import "core" as core;
 import { BaseEstimator } from "core";
 import "preprocessing" as pp;
 import "regression" as reg;
+import "forecast" as fc;
 import "classification" as clf;
 import "cluster" as clu;
 import "ensemble" as ens;
@@ -441,6 +442,10 @@ public fn default_registry() -> map {
     r["PolynomialRegression"] = fn() { return reg.PolynomialRegression(); };
     r["Ridge"] = fn() { return reg.Ridge(); };
     r["RidgeCV"] = fn() { return reg.RidgeCV(); };
+    r["StepwiseRegressor"] = fn() { return reg.StepwiseRegressor(); };
+    r["MLPRegressor"] = fn() { return reg.MLPRegressor(); };
+    r["ExponentialSmoothing"] = fn() { return fc.ExponentialSmoothing(); };
+    r["ARIMA"] = fn() { return fc.ARIMA(); };
     r["LassoCV"] = fn() { return reg.LassoCV(); };
     r["ElasticNetCV"] = fn() { return reg.ElasticNetCV(); };
     r["IsotonicRegression"] = fn() { return reg.IsotonicRegression(); };
@@ -549,6 +554,8 @@ public fn default_registry() -> map {
     r["EllipticEnvelope"] = fn() { return anom.EllipticEnvelope(); };
     r["HBOS"] = fn() { return anom.HBOS(); };
     r["COPOD"] = fn() { return anom.COPOD(); };
+    r["ZScoreDetector"] = fn() { return anom.ZScoreDetector(); };
+    r["MLPClassifier"] = fn() { return clf.MLPClassifier(); };
     r["ECOD"] = fn() { return anom.ECOD(); };
     r["MahalanobisDetector"] = fn() { return anom.MahalanobisDetector(); };
     r["KNNOutlierDetector"] = fn() { return anom.KNNOutlierDetector(); };

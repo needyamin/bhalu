@@ -27,6 +27,7 @@ import "regression" as reg;
 import "classification" as clf;
 import "cluster" as clu;
 import "neighbors" as nb;
+import "forecast" as fc;
 import "ensemble" as ens;
 import "decomposition" as dc;
 import "feature" as feat;
@@ -731,6 +732,14 @@ public fn cluster_validation(X, labels: list) -> map {
 }
 public fn k_sweep(X, k_min: int, k_max: int, random_state = null) -> list {
     return clu.k_sweep(X, k_min, k_max, random_state);
+}
+
+// ---------------------------------------------------------------------------
+// forecast.mt
+// ---------------------------------------------------------------------------
+
+public fn select_order(y, max_p: int = 3, max_d: int = 1, max_q: int = 3) -> map {
+    return fc.select_order(y, max_p, max_d, max_q);
 }
 
 // ---------------------------------------------------------------------------

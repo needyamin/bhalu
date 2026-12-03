@@ -253,6 +253,23 @@ files cannot be loaded.
   encoding, or keep the encoder inside a `Pipeline` so cross-validation
   re-fits it per fold.
 
+## Phase-4 approximations and policies
+
+- **`ARIMA` is Hannan-Rissanen conditional least squares**, not exact MLE —
+  with `q > 0` the MA terms are approximations. Smoothing parameters in
+  `ExponentialSmoothing` come from a coordinate grid search, so they sit on a
+  0.05 lattice. Seasonality is additive only. Both classes expose `forecast(h)`
+  instead of `predict(X)` and are scored by forecast error, not R².
+- **`SMOTE` is a resampler, not a transformer**: `fit_resample(X, y)` is called
+  once before `fit`; there is no `transform`, no Pipeline support, no
+  persistence. Single-sample classes are skipped (nothing to interpolate).
+- **MLP wrappers train with plain Adam** — no learning-rate schedules, no
+  validation-split early stopping (`tol`/`patience` act on the training loss),
+  and `sample_weight` is ignored. Deep architectures beyond MLP are
+  deliberately out of scope: the VM has no autograd and ~1M ops/sec.
+- **`StepwiseRegressor` is greedy** on training-sample criteria — no guarantee
+  of the globally best subset, and AIC/BIC can keep a noise column.
+
 ## Structural limits after Phase 3
 
 - **Feature names are metadata, not a column type.** `ColumnTransformer` accepts

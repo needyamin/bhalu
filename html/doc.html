@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPID3R ML 0.1.0 — documentation</title>
-<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 171 classes, 394 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
+<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 178 classes, 395 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
 <style>
   :root{
     color-scheme: light;
@@ -205,17 +205,18 @@
   <a href="#catalogue">All modules</a>
       <a href="#m-utils">Utilities<i>2</i></a>
       <a href="#m-core">Core<i>6</i></a>
-      <a href="#m-preprocessing">Preprocessing<i>23</i></a>
-      <a href="#m-regression">Regression<i>28</i></a>
-      <a href="#m-classification">Classification<i>26</i></a>
+      <a href="#m-preprocessing">Preprocessing<i>24</i></a>
+      <a href="#m-regression">Regression<i>30</i></a>
+      <a href="#m-classification">Classification<i>27</i></a>
       <a href="#m-cluster">Clustering<i>15</i></a>
       <a href="#m-neighbors">Neighbors<i>3</i></a>
+      <a href="#m-forecast">Forecasting<i>2</i></a>
       <a href="#m-ensemble">Ensemble<i>10</i></a>
       <a href="#m-decomposition">Decomposition<i>10</i></a>
       <a href="#m-feature">Feature engineering<i>11</i></a>
       <a href="#m-model_selection">Model selection<i>14</i></a>
       <a href="#m-metrics">Metrics<i>0</i></a>
-      <a href="#m-anomaly">Anomaly detection<i>9</i></a>
+      <a href="#m-anomaly">Anomaly detection<i>10</i></a>
       <a href="#m-pipeline">Pipelines<i>5</i></a>
       <a href="#m-explain">Explainability<i>0</i></a>
       <a href="#m-persistence">Persistence<i>0</i></a>
@@ -237,16 +238,16 @@
 <section id="overview">
   <p class="eyebrow">Spid3r package · machine learning</p>
   <h1>Machine learning that behaves like <em>a library</em>, not a script collection.</h1>
-  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 171 classes,
-  394 module functions, one estimator protocol, and a code-free model format.
+  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 178 classes,
+  395 module functions, one estimator protocol, and a code-free model format.
   Every numeric routine — solves, factorisations, decompositions, quantiles — is delegated
   to <b>landlord</b>; this package contributes estimators, validation and glue.</p>
 
   <div class="stats">
-    <div class="stat"><b>171</b><span>classes</span></div>
-    <div class="stat"><b>394</b><span>functions</span></div>
-    <div class="stat"><b>18</b><span>modules</span></div>
-    <div class="stat"><b>42,245</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>178</b><span>classes</span></div>
+    <div class="stat"><b>395</b><span>functions</span></div>
+    <div class="stat"><b>19</b><span>modules</span></div>
+    <div class="stat"><b>44,157</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -1546,7 +1547,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Core</h3>
       <span class="file">src/core.mt</span>
-      <span class="mc">6 classes · 27 functions · 2034 lines</span>
+      <span class="mc">6 classes · 27 functions · 2118 lines</span>
     </div>
     <p class="mdesc">validation and the estimator hierarchy.</p>
     <table class="cat">
@@ -1736,7 +1737,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Preprocessing</h3>
       <span class="file">src/preprocessing.mt</span>
-      <span class="mc">23 classes · 4 functions · 3063 lines</span>
+      <span class="mc">24 classes · 4 functions · 3198 lines</span>
     </div>
     <p class="mdesc">scalers, encoders, imputers, feature construction.</p>
     <table class="cat">
@@ -1880,6 +1881,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>pos_label=null</code></td>
         <td class="note">Binarise labels: binary problems get one column (1 for the positive class), multiclass gets one-hot columns.</td>
       </tr>
+      <tr class="hit">
+        <td><code class="clsname">SMOTE</code></td>
+        <td class="base">—</td>
+        <td class="ctor"><code>k_neighbors=5, random_state=null</code></td>
+        <td class="note">Synthetic Minority Oversampling Technique (Chawla et al., 2002).</td>
+      </tr>
       </tbody>
     </table>
     <p class="fnh">4 module functions</p>
@@ -1913,7 +1920,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Regression</h3>
       <span class="file">src/regression.mt</span>
-      <span class="mc">28 classes · 6 functions · 4686 lines</span>
+      <span class="mc">30 classes · 6 functions · 5181 lines</span>
     </div>
     <p class="mdesc">continuous-target estimators.</p>
     <table class="cat">
@@ -2087,6 +2094,18 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>power=1.5, alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true</code></td>
         <td class="note">Tweedie regression for 1 &lt; power &lt; 2 (compound Poisson-Gamma): a point mass at zero plus a positive continuous part — the honest model for…</td>
       </tr>
+      <tr class="hit">
+        <td><code class="clsname">StepwiseRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>forward=true, backward=false, criterion="aic", max_features=null</code></td>
+        <td class="note">Forward-selection (with optional backward elimination) linear regression.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">MLPRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>hidden_layer_sizes=list(64), activation="relu", solver="adam", learning_rate_init=0.001, max_iter=200, batch_size=32, tol=1.0e-4, patience=10, random_state=null</code></td>
+        <td class="note">Multilayer perceptron regressor trained with mini-batch Adam on the MSE loss (linear output head).</td>
+      </tr>
       </tbody>
     </table>
     <p class="fnh">5 module functions <small>(1 internal helpers not listed)</small></p>
@@ -2126,7 +2145,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Classification</h3>
       <span class="file">src/classification.mt</span>
-      <span class="mc">26 classes · 4 functions · 5266 lines</span>
+      <span class="mc">27 classes · 4 functions · 5596 lines</span>
     </div>
     <p class="mdesc">discrete-target estimators.</p>
     <table class="cat">
@@ -2287,6 +2306,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="base">BaseClassifier</td>
         <td class="ctor"><code>estimator=null, method="sigmoid", cv=3, random_state=null</code></td>
         <td class="note"></td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">MLPClassifier</code></td>
+        <td class="base">BaseClassifier</td>
+        <td class="ctor"><code>hidden_layer_sizes=list(64), activation="relu", solver="adam", learning_rate_init=0.001, max_iter=200, batch_size=32, tol=1.0e-4, patience=10, random_state=null</code></td>
+        <td class="note">Multilayer perceptron classifier trained with mini-batch Adam.</td>
       </tr>
       </tbody>
     </table>
@@ -2554,6 +2579,42 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="base">BaseRegressor</td>
         <td class="ctor"><code>radius=1.0, weights="uniform", metric="euclidean"</code></td>
         <td class="note">Mean target of the training rows within `radius` (`weights="distance"` uses 1/d).</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="mod" id="m-forecast">
+    <div class="mh">
+      <h3>Forecasting</h3>
+      <span class="file">src/forecast.mt</span>
+      <span class="mc">2 classes · 1 functions · 732 lines</span>
+    </div>
+    <p class="mdesc">exponential smoothing and ARIMA time-series models.</p>
+    <table class="cat">
+      <thead><tr><th>Class</th><th>Base</th><th>Constructor</th><th>What it does</th></tr></thead>
+      <tbody>
+      <tr class="hit">
+        <td><code class="clsname">ExponentialSmoothing</code></td>
+        <td class="base">BaseEstimator</td>
+        <td class="ctor"><code>trend="none", seasonal="none", seasonal_periods=null</code></td>
+        <td class="note">Additive exponential smoothing: `trend = "none"` gives simple smoothing, `trend = "add"` gives Holt, and `seasonal = "add"` with `seasonal_periods`…</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">ARIMA</code></td>
+        <td class="base">BaseEstimator</td>
+        <td class="ctor"><code>p=1, d=1, q=0</code></td>
+        <td class="note">ARIMA(p, d, q) estimated in two stages (Hannan-Rissanen): 1.</td>
+      </tr>
+      </tbody>
+    </table>
+    <p class="fnh">1 module functions</p>
+    <table class="cat fn">
+      <thead><tr><th>Function</th><th>Returns</th><th>What it does</th></tr></thead>
+      <tbody>
+      <tr class="hit">
+        <td class="ctor"><code>select_order(y, max_p: int = 3, max_d: int = 1, max_q: int = 3)</code></td>
+        <td class="base">map</td>
+        <td class="note">Small grid search over (p, d, q) by AIC.</td>
       </tr>
       </tbody>
     </table>
@@ -3658,7 +3719,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Anomaly detection</h3>
       <span class="file">src/anomaly.mt</span>
-      <span class="mc">9 classes · 15 functions · 1673 lines</span>
+      <span class="mc">10 classes · 15 functions · 1793 lines</span>
     </div>
     <p class="mdesc">outlier and novelty detectors.</p>
     <table class="cat">
@@ -3717,6 +3778,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="base">BaseOutlierDetector</td>
         <td class="ctor"><code>n_neighbors=5, metric="euclidean", contamination=0.1</code></td>
         <td class="note">Distance to the k-th nearest neighbour (a simple, inductive density score).</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">ZScoreDetector</code></td>
+        <td class="base">BaseOutlierDetector</td>
+        <td class="ctor"><code>contamination=0.1</code></td>
+        <td class="note">Per-feature z-score outlier detector: a row's raw score is the LARGEST absolute z across its features, so a single extreme coordinate flags the row.</td>
       </tr>
       </tbody>
     </table>
@@ -3917,7 +3984,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Persistence</h3>
       <span class="file">src/persistence.mt</span>
-      <span class="mc">0 classes · 15 functions · 866 lines</span>
+      <span class="mc">0 classes · 15 functions · 873 lines</span>
     </div>
     <p class="mdesc">versioned text model format.</p>
     <p class="fnh">11 module functions <small>(4 internal helpers not listed)</small></p>
@@ -4544,7 +4611,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>171 classes · 394 functions · 42,245 lines</span>
+  <span>178 classes · 395 functions · 44,157 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

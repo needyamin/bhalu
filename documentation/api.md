@@ -3,8 +3,8 @@
 Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
-- 171 classes (estimators, transformers, splitters, search objects, bases)
-- 394 module-level functions, 340 of them re-exported by `ml/lib`
+- 178 classes (estimators, transformers, splitters, search objects, bases)
+- 395 module-level functions, 341 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -27,17 +27,18 @@ checker can resolve the name in return annotations.
 
 - [Utilities](#utilities) — random state, array helpers, distances, kernels, sampling, CV indices (2 classes, 73 functions)
 - [Core](#core) — validation and the estimator hierarchy (6 classes, 27 functions)
-- [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (23 classes, 4 functions)
-- [Regression](#regression) — continuous-target estimators (28 classes, 6 functions)
-- [Classification](#classification) — discrete-target estimators (26 classes, 4 functions)
+- [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (24 classes, 4 functions)
+- [Regression](#regression) — continuous-target estimators (30 classes, 6 functions)
+- [Classification](#classification) — discrete-target estimators (27 classes, 4 functions)
 - [Clustering](#clustering) — unsupervised partitioning (15 classes, 24 functions)
 - [Neighbors](#neighbors) — nearest-neighbour queries and radius estimators (3 classes, 0 functions)
+- [Forecasting](#forecasting) — exponential smoothing and ARIMA time-series models (2 classes, 1 functions)
 - [Ensemble](#ensemble) — voting, bagging, stacking, boosting (10 classes, 11 functions)
 - [Decomposition](#decomposition) — linear and manifold dimensionality reduction (10 classes, 9 functions)
 - [Feature engineering](#feature-engineering) — scoring, selection, importance (11 classes, 15 functions)
 - [Model selection](#model-selection) — splitters, cross-validation, search (14 classes, 33 functions)
 - [Metrics](#metrics) — classification, regression and clustering scores (0 classes, 78 functions)
-- [Anomaly detection](#anomaly-detection) — outlier and novelty detectors (9 classes, 15 functions)
+- [Anomaly detection](#anomaly-detection) — outlier and novelty detectors (10 classes, 15 functions)
 - [Pipelines](#pipelines) — composition, caching, column routing (5 classes, 15 functions)
 - [Explainability](#explainability) — importance, SHAP, LIME, partial dependence (0 classes, 15 functions)
 - [Persistence](#persistence) — versioned text model format (0 classes, 15 functions)
@@ -765,6 +766,7 @@ Add `b` (times `scale`) into `a` in place; returns a.
 | `FunctionTransformer` | `BaseTransformer` | `func=null, inverse_func=null, validate=true` |
 | `OutlierClipper` | `BaseTransformer` | `lower=0.05, upper=0.05` |
 | `LabelBinarizer` | `BaseTransformer` | `pos_label=null` |
+| `SMOTE` | — | `k_neighbors=5, random_state=null` |
 
 #### `StandardScaler`
 
@@ -1023,6 +1025,18 @@ Methods beyond the estimator protocol:
 
 - `inverse_transform(Y)`
 
+#### `SMOTE`
+
+Synthetic Minority Oversampling Technique (Chawla et al., 2002). `fit_resample(X, y)` returns a rebalanced `(X, y)`: every minority class is grown up to the majority count by synthesising points on the segments between a minority row and one of its `k_neighbors` nearest minority neighbours — `x_new = x + u * (nbr - x)`, `u ~ Uniform(0, 1)`. Multiclass: every class below the majority count is oversampled. Deliberately NOT a transformer: it has no `transform` (new rows cannot be "oversampled"), so it does not fit the estimator protocol, is not Pipeline-compatible, and is not persistable — call it once before `fit`, e.g. `let r = smt.fit_resample(X, y); model.fit(r["X"], r["y"])`. Classes with a single sample are skipped (no neighbour to interpolate with); `k_neighbors` is clamped to the class size at runtime.
+
+```spid3r
+SMOTE(k_neighbors: int = 5, random_state = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `fit_resample(X, y)`
+
 ### Functions
 
 ```spid3r
@@ -1085,6 +1099,8 @@ Ridge regression with an unpenalised intercept, solved on the normal equations w
 | `PoissonRegressor` | `BaseRegressor` | `alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
 | `GammaRegressor` | `BaseRegressor` | `alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
 | `TweedieRegressor` | `BaseRegressor` | `power=1.5, alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
+| `StepwiseRegressor` | `BaseRegressor` | `forward=true, backward=false, criterion="aic", max_features=null` |
+| `MLPRegressor` | `BaseRegressor` | `hidden_layer_sizes=list(64), activation="relu", solver="adam", learning_rate_init=0.001, max_iter=200, batch_size=32, tol=1.0e-4, patience=10, random_state=null` |
 
 #### `LinearRegression`
 
@@ -1403,6 +1419,30 @@ TweedieRegressor(power: float = 1.5, alpha: float = 1.0, max_iter: int = 100,
            tol: float = 1.0e-4, fit_intercept: bool = true)
 ```
 
+#### `StepwiseRegressor`
+
+Extends `BaseRegressor`.
+
+Forward-selection (with optional backward elimination) linear regression. Candidate model = OLS on the currently selected columns; the criterion is AIC `n·ln(SSE/n) + 2(k+1)` or BIC `n·ln(SSE/n) + ln(n)·(k+1)` (k = number of selected features, +1 for the intercept). Forward adds the column with the lowest criterion while it improves; backward then drops any selected column whose removal lowers the criterion, repeated until stable. Honest note, documented in algorithms.md: the criterion is computed on the training sample (no held-out split), and greedy search is not guaranteed to find the globally best subset.
+
+```spid3r
+StepwiseRegressor(forward: bool = true, backward: bool = false, criterion: string = "aic",
+           max_features = null)
+```
+
+#### `MLPRegressor`
+
+Extends `BaseRegressor`.
+
+Multilayer perceptron regressor trained with mini-batch Adam on the MSE loss (linear output head). Mirrors `MLPClassifier` — the training loop lives here because landlord's `nn` provides only forward/backward. `sample_weight` is accepted and ignored (documented).
+
+```spid3r
+MLPRegressor(hidden_layer_sizes = list(64), activation: string = "relu",
+           solver: string = "adam", learning_rate_init: float = 0.001,
+           max_iter: int = 200, batch_size: int = 32, tol: float = 1.0e-4,
+           patience: int = 10, random_state = null)
+```
+
 ### Functions
 
 ```spid3r
@@ -1478,6 +1518,7 @@ IRLS for a GLM with log link and Tweedie variance power `p`: Poisson = 1, Gamma 
 | `MultiOutputClassifier` | `BaseClassifier` | `estimator=null` |
 | `OneVsRestClassifier` | `BaseClassifier` | `estimator=null` |
 | `CalibratedClassifierCV` | `BaseClassifier` | `estimator=null, method="sigmoid", cv=3, random_state=null` |
+| `MLPClassifier` | `BaseClassifier` | `hidden_layer_sizes=list(64), activation="relu", solver="adam", learning_rate_init=0.001, max_iter=200, batch_size=32, tol=1.0e-4, patience=10, random_state=null` |
 
 #### `LogisticRegression`
 
@@ -1760,6 +1801,19 @@ Extends `BaseClassifier`.
 
 ```spid3r
 CalibratedClassifierCV(estimator = null, method: string = "sigmoid", cv: int = 3, random_state = null)
+```
+
+#### `MLPClassifier`
+
+Extends `BaseClassifier`.
+
+Multilayer perceptron classifier trained with mini-batch Adam. Wraps landlord's `nn` layer stack (the training loop lives HERE — landlord only provides forward/backward). Binary problems use a single logit with binary cross-entropy; multiclass uses raw logits with fused softmax cross-entropy. `sample_weight` is accepted and ignored (documented). Honest limits, in limitations.md: plain Adam (no schedules), no early stopping on a validation split, full-batch gradients per mini-batch step.
+
+```spid3r
+MLPClassifier(hidden_layer_sizes = list(64), activation: string = "relu",
+           solver: string = "adam", learning_rate_init: float = 0.001,
+           max_iter: int = 200, batch_size: int = 32, tol: float = 1.0e-4,
+           patience: int = 10, random_state = null)
 ```
 
 ### Functions
@@ -2202,6 +2256,54 @@ Mean target of the training rows within `radius` (`weights="distance"` uses 1/d)
 RadiusNeighborsRegressor(radius: float = 1.0, weights: string = "uniform",
            metric: string = "euclidean")
 ```
+
+## Forecasting
+
+`ml/forecast` — exponential smoothing and ARIMA time-series models.
+
+### Classes
+
+| Class | Base | Constructor |
+|---|---|---|
+| `ExponentialSmoothing` | `BaseEstimator` | `trend="none", seasonal="none", seasonal_periods=null` |
+| `ARIMA` | `BaseEstimator` | `p=1, d=1, q=0` |
+
+#### `ExponentialSmoothing`
+
+Extends `BaseEstimator`.
+
+Additive exponential smoothing: `trend = "none"` gives simple smoothing, `trend = "add"` gives Holt, and `seasonal = "add"` with `seasonal_periods` gives Holt-Winters. `alpha` / `beta` / `gamma` are fitted by coordinate grid search (each on 0.05..0.95, step 0.05, others held; two sweeps) — a documented approximation to continuous optimisation. Fitted state: `alpha_` / `beta_` / `gamma_` (0.0 when unused), `level_` (final level), `trend_` (final slope), `seasonal_` (seasonal factors rotated so index j belongs to forecast step j), `fitted_` (in-sample one-step-ahead values) and `resid_`. `forecast(h)` continues the recursion from the terminal state.
+
+```spid3r
+ExponentialSmoothing(trend: string = "none", seasonal: string = "none",
+           seasonal_periods = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `forecast(h)`
+
+#### `ARIMA`
+
+Extends `BaseEstimator`.
+
+ARIMA(p, d, q) estimated in two stages (Hannan-Rissanen): 1. difference the series `d` times, fit a long AR as a residual generator; 2. regress the differenced series on its first `p` lags AND the first `q` lagged bootstrapped residuals plus a constant. Conditional least squares — a documented approximation to the exact (nonlinear, likelihood-based) MLE. With `q = 0` it is exact conditional least squares for the AR part. `forecast(h)` recurses on the differenced scale with zero future residuals and integrates back level by level.
+
+```spid3r
+ARIMA(p: int = 1, d: int = 1, q: int = 0)
+```
+
+Methods beyond the estimator protocol:
+
+- `forecast(h)`
+
+### Functions
+
+```spid3r
+ml.select_order(y, max_p: int = 3, max_d: int = 1, max_q: int = 3) -> map
+```
+
+Small grid search over (p, d, q) by AIC. Returns `map("p", .., "d", .., "q", .., "aic", ..)`. Combinations that fail to fit (singular designs on degenerate series) are skipped.
 
 ## Ensemble
 
@@ -3746,6 +3848,7 @@ Element-wise distances between corresponding rows of `X1` and `X2` (paired, not 
 | `ECOD` | `BaseOutlierDetector` | `contamination=0.1` |
 | `MahalanobisDetector` | `BaseOutlierDetector` | `robust=true, contamination=0.1` |
 | `KNNOutlierDetector` | `BaseOutlierDetector` | `n_neighbors=5, metric="euclidean", contamination=0.1` |
+| `ZScoreDetector` | `BaseOutlierDetector` | `contamination=0.1` |
 
 #### `IsolationForest`
 
@@ -3843,6 +3946,20 @@ Distance to the k-th nearest neighbour (a simple, inductive density score).
 ```spid3r
 KNNOutlierDetector(n_neighbors: int = 5, metric: string = "euclidean", contamination = 0.1)
 ```
+
+#### `ZScoreDetector`
+
+Extends `BaseOutlierDetector`.
+
+Per-feature z-score outlier detector: a row's raw score is the LARGEST absolute z across its features, so a single extreme coordinate flags the row. `contamination` sets the fraction of training rows labeled -1 (the highest scores), matching the other detectors. Honest limitation, documented: per-feature z-scores assume roughly Gaussian marginals and miss outliers that are only visible in feature *combinations* — use IsolationForest or COPOD for that.
+
+```spid3r
+ZScoreDetector(contamination: float = 0.1)
+```
+
+Methods beyond the estimator protocol:
+
+- `score_samples(X)`
 
 ### Functions
 

@@ -331,13 +331,17 @@ public class BaseEstimator {
     public let X_fit_: any;
     public let X_train_: any;
     public let affinity_matrix_: any;
+    public let aic_: any;
     public let alpha_: any;
+    public let ar_: any;
     public let b_: any;
     public let base_: any;
     public let best_estimator_: any;
     public let best_index_: any;
     public let best_params_: any;
     public let best_score_: any;
+    public let beta_: any;
+    public let bic_: any;
     public let bin_edges_: any;
     public let blend_features_: any;
     public let calibrators_: any;
@@ -381,6 +385,7 @@ public class BaseEstimator {
     public let feature_importances_: any;
     public let feature_log_prob_: any;
     public let features_: any;
+    public let fitted_: any;
     public let final_estimator_: any;
     public let fit_intercept_: any;
     public let frequencies_: any;
@@ -402,12 +407,14 @@ public class BaseEstimator {
     public let lambda_: any;
     public let lambdas_: any;
     public let length_scale_: any;
+    public let level_: any;
     public let linkage_: any;
     public let location_: any;
     public let log_det_: any;
     public let loglike_: any;
     public let lower_: any;
     public let lower_bound_: any;
+    public let ma_: any;
     public let max_samples_: any;
     public let mean_: any;
     public let means_: any;
@@ -455,11 +462,15 @@ public class BaseEstimator {
     public let references_: any;
     public let refit_time_: any;
     public let remainder_columns_: any;
+    public let resid_: any;
     public let rotations_: any;
     public let scale_: any;
     public let scalings_: any;
     public let scores_: any;
+    public let seasonal_: any;
+    public let selected_features_: any;
     public let sigma_: any;
+    public let sigma2_: any;
     public let singular_values_: any;
     public let skews_: any;
     public let sorted_columns_: any;
@@ -477,6 +488,7 @@ public class BaseEstimator {
     public let threshold_: any;
     public let train_loss_: any;
     public let tree_: any;
+    public let trend_: any;
     public let upper_: any;
     public let var_: any;
     public let variances_: any;
@@ -505,8 +517,14 @@ public class BaseEstimator {
         if self.affinity_matrix_ != null {
             out["affinity_matrix_"] = self.affinity_matrix_;
         }
+        if self.aic_ != null {
+            out["aic_"] = self.aic_;
+        }
         if self.alpha_ != null {
             out["alpha_"] = self.alpha_;
+        }
+        if self.ar_ != null {
+            out["ar_"] = self.ar_;
         }
         if self.b_ != null {
             out["b_"] = self.b_;
@@ -525,6 +543,12 @@ public class BaseEstimator {
         }
         if self.best_score_ != null {
             out["best_score_"] = self.best_score_;
+        }
+        if self.bic_ != null {
+            out["bic_"] = self.bic_;
+        }
+        if self.beta_ != null {
+            out["beta_"] = self.beta_;
         }
         if self.bin_edges_ != null {
             out["bin_edges_"] = self.bin_edges_;
@@ -658,6 +682,9 @@ public class BaseEstimator {
         if self.final_estimator_ != null {
             out["final_estimator_"] = self.final_estimator_;
         }
+        if self.fitted_ != null {
+            out["fitted_"] = self.fitted_;
+        }
         if self.fit_intercept_ != null {
             out["fit_intercept_"] = self.fit_intercept_;
         }
@@ -721,6 +748,9 @@ public class BaseEstimator {
         if self.linkage_ != null {
             out["linkage_"] = self.linkage_;
         }
+        if self.level_ != null {
+            out["level_"] = self.level_;
+        }
         if self.location_ != null {
             out["location_"] = self.location_;
         }
@@ -738,6 +768,9 @@ public class BaseEstimator {
         }
         if self.max_samples_ != null {
             out["max_samples_"] = self.max_samples_;
+        }
+        if self.ma_ != null {
+            out["ma_"] = self.ma_;
         }
         if self.mean_ != null {
             out["mean_"] = self.mean_;
@@ -877,6 +910,9 @@ public class BaseEstimator {
         if self.remainder_columns_ != null {
             out["remainder_columns_"] = self.remainder_columns_;
         }
+        if self.resid_ != null {
+            out["resid_"] = self.resid_;
+        }
         if self.rotations_ != null {
             out["rotations_"] = self.rotations_;
         }
@@ -889,6 +925,12 @@ public class BaseEstimator {
         if self.scores_ != null {
             out["scores_"] = self.scores_;
         }
+        if self.selected_features_ != null {
+            out["selected_features_"] = self.selected_features_;
+        }
+        if self.seasonal_ != null {
+            out["seasonal_"] = self.seasonal_;
+        }
         if self.sigma_ != null {
             out["sigma_"] = self.sigma_;
         }
@@ -897,6 +939,9 @@ public class BaseEstimator {
         }
         if self.skews_ != null {
             out["skews_"] = self.skews_;
+        }
+        if self.sigma2_ != null {
+            out["sigma2_"] = self.sigma2_;
         }
         if self.sorted_columns_ != null {
             out["sorted_columns_"] = self.sorted_columns_;
@@ -946,6 +991,9 @@ public class BaseEstimator {
         if self.upper_ != null {
             out["upper_"] = self.upper_;
         }
+        if self.trend_ != null {
+            out["trend_"] = self.trend_;
+        }
         if self.var_ != null {
             out["var_"] = self.var_;
         }
@@ -993,8 +1041,14 @@ public class BaseEstimator {
         if m.has("affinity_matrix_") {
             self.affinity_matrix_ = m["affinity_matrix_"];
         }
+        if m.has("aic_") {
+            self.aic_ = m["aic_"];
+        }
         if m.has("alpha_") {
             self.alpha_ = m["alpha_"];
+        }
+        if m.has("ar_") {
+            self.ar_ = m["ar_"];
         }
         if m.has("b_") {
             self.b_ = m["b_"];
@@ -1013,6 +1067,12 @@ public class BaseEstimator {
         }
         if m.has("best_score_") {
             self.best_score_ = m["best_score_"];
+        }
+        if m.has("bic_") {
+            self.bic_ = m["bic_"];
+        }
+        if m.has("beta_") {
+            self.beta_ = m["beta_"];
         }
         if m.has("bin_edges_") {
             self.bin_edges_ = m["bin_edges_"];
@@ -1146,6 +1206,9 @@ public class BaseEstimator {
         if m.has("final_estimator_") {
             self.final_estimator_ = m["final_estimator_"];
         }
+        if m.has("fitted_") {
+            self.fitted_ = m["fitted_"];
+        }
         if m.has("fit_intercept_") {
             self.fit_intercept_ = m["fit_intercept_"];
         }
@@ -1209,6 +1272,9 @@ public class BaseEstimator {
         if m.has("linkage_") {
             self.linkage_ = m["linkage_"];
         }
+        if m.has("level_") {
+            self.level_ = m["level_"];
+        }
         if m.has("location_") {
             self.location_ = m["location_"];
         }
@@ -1226,6 +1292,9 @@ public class BaseEstimator {
         }
         if m.has("max_samples_") {
             self.max_samples_ = m["max_samples_"];
+        }
+        if m.has("ma_") {
+            self.ma_ = m["ma_"];
         }
         if m.has("mean_") {
             self.mean_ = m["mean_"];
@@ -1365,6 +1434,9 @@ public class BaseEstimator {
         if m.has("remainder_columns_") {
             self.remainder_columns_ = m["remainder_columns_"];
         }
+        if m.has("resid_") {
+            self.resid_ = m["resid_"];
+        }
         if m.has("rotations_") {
             self.rotations_ = m["rotations_"];
         }
@@ -1377,6 +1449,12 @@ public class BaseEstimator {
         if m.has("scores_") {
             self.scores_ = m["scores_"];
         }
+        if m.has("selected_features_") {
+            self.selected_features_ = m["selected_features_"];
+        }
+        if m.has("seasonal_") {
+            self.seasonal_ = m["seasonal_"];
+        }
         if m.has("sigma_") {
             self.sigma_ = m["sigma_"];
         }
@@ -1385,6 +1463,9 @@ public class BaseEstimator {
         }
         if m.has("skews_") {
             self.skews_ = m["skews_"];
+        }
+        if m.has("sigma2_") {
+            self.sigma2_ = m["sigma2_"];
         }
         if m.has("sorted_columns_") {
             self.sorted_columns_ = m["sorted_columns_"];
@@ -1433,6 +1514,9 @@ public class BaseEstimator {
         }
         if m.has("upper_") {
             self.upper_ = m["upper_"];
+        }
+        if m.has("trend_") {
+            self.trend_ = m["trend_"];
         }
         if m.has("var_") {
             self.var_ = m["var_"];

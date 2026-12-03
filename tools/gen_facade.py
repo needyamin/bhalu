@@ -32,6 +32,7 @@ MODULES = [
     ("classification", "clf"),
     ("cluster", "clu"),
     ("neighbors", "nb"),
+    ("forecast", "fc"),
     ("ensemble", "ens"),
     ("decomposition", "dc"),
     ("feature", "feat"),

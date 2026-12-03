@@ -12,6 +12,7 @@ import { RandomState } from "utils";
 import "core" as core;
 import "tree" as tr;
 import { IsotonicRegression } from "regression";
+import { Sequential, Dense, ReLU, Tanh, Sigmoid, Adam, loss_mse, loss_bce_logits, loss_cross_entropy } from "landlord/nn";
 import { BaseClassifier } from "core";
 
 // ---------------------------------------------------------------------------
@@ -5262,4 +5263,333 @@ fn fit_platt(scores: list, labels: list) -> map {
         }
     }
     return map("a", a, "b", b);
+}
+
+// ---------------------------------------------------------------------------
+// phase-4 addition: MLP classifier (sklearn-style wrapper over landlord nn)
+// ---------------------------------------------------------------------------
+
+/// Build the layer stack for the MLP wrappers. Hidden activations come from
+/// `activation`; the OUTPUT layer is always raw logits (the losses are fused:
+/// bce-with-logits / softmax-cross-entropy), so callers apply the transfer
+/// themselves in predict_proba.
+fn mlp_build_layers(d: int, hidden: list, activation: string, out_dim: int, rng) -> map {
+    let layers = list();
+    let denses = list();
+    let prev = d;
+    let h = 0;
+    while h < len(hidden) {
+        let units = int(hidden[h]);
+        if units < 1 {
+            throw "MLP: hidden layer sizes must be >= 1";
+        }
+        let dense = Dense(prev, units, rng.randint(2147483647), "he");
+        denses.push(dense);
+        layers.push(dense);
+        if activation == "relu" {
+            layers.push(ReLU());
+        } else if activation == "tanh" {
+            layers.push(Tanh());
+        } else if activation == "sigmoid" {
+            layers.push(Sigmoid());
+        } else {
+            throw "MLP: activation must be 'relu', 'tanh' or 'sigmoid'";
+        }
+        prev = units;
+        h += 1;
+    }
+    let out = Dense(prev, out_dim, rng.randint(2147483647), "he");
+    denses.push(out);
+    layers.push(out);
+    return map("net", Sequential(layers), "denses", denses);
+}
+
+/// Collect [W0, b0, W1, b1, ...] from the Dense layers.
+fn mlp_weights_of(denses: list) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(denses) {
+        out.push(denses[i].W);
+        out.push(denses[i].b);
+        i += 1;
+    }
+    return out;
+}
+
+/// Rebuild the Dense layers from a saved weights list and return the net.
+/// The layer stack mirrors mlp_build_layers (hidden activations then raw
+/// output); only the Dense weights matter for prediction, activations are
+/// stateless.
+fn mlp_restore_net(d: int, hidden: list, activation: string, out_dim: int, weights: list) -> map {
+    let fresh = mlp_build_layers(d, hidden, activation, out_dim, u.random_state(0));
+    let denses = fresh["denses"];
+    if len(weights) != 2 * len(denses) {
+        throw "MLP set_state: weights list does not match the architecture";
+    }
+    let i = 0;
+    while i < len(denses) {
+        denses[i].W = weights[2 * i];
+        denses[i].b = weights[2 * i + 1];
+        i += 1;
+    }
+    return fresh;
+}
+
+/// Runs one training pass over a batch and applies an Adam step. Returns the
+/// batch loss. `loss_fn(targets, logits)` -> map("loss", "grad").
+fn mlp_train_batch(net, opt, Xb, targets, loss_fn) -> float {
+    let pred = net.forward(Xb);
+    let out = loss_fn(targets, pred);
+    net.backward(out["grad"]);
+    opt.step(net.params());
+    return out["loss"];
+}
+
+/// Multilayer perceptron classifier trained with mini-batch Adam.
+///
+/// Wraps landlord's `nn` layer stack (the training loop lives HERE — landlord
+/// only provides forward/backward). Binary problems use a single logit with
+/// binary cross-entropy; multiclass uses raw logits with fused softmax
+/// cross-entropy. `sample_weight` is accepted and ignored (documented).
+/// Honest limits, in limitations.md: plain Adam (no schedules), no early
+/// stopping on a validation split, full-batch gradients per mini-batch step.
+public class MLPClassifier extends BaseClassifier {
+    public let n_iter_: int;
+    public let train_loss_: float;
+    public let history_: list;
+    public let weights_: list;
+    /// Live layer stack (rebuilt on load; never serialised directly).
+    public let net_: any;
+    /// Output width: 1 for binary (single logit), n_classes_ for multiclass.
+    public let out_dim_: int;
+
+    fn new(hidden_layer_sizes = list(64), activation: string = "relu",
+           solver: string = "adam", learning_rate_init: float = 0.001,
+           max_iter: int = 200, batch_size: int = 32, tol: float = 1.0e-4,
+           patience: int = 10, random_state = null) {
+        self._init_clf("MLPClassifier");
+        self._params = map(
+            "hidden_layer_sizes", hidden_layer_sizes,
+            "activation", activation,
+            "solver", solver,
+            "learning_rate_init", learning_rate_init,
+            "max_iter", max_iter,
+            "batch_size", batch_size,
+            "tol", tol,
+            "patience", patience,
+            "random_state", random_state
+        );
+        self.n_iter_ = 0;
+        self.train_loss_ = 0.0;
+        self.history_ = list();
+        self.weights_ = list();
+        self.net_ = null;
+        self.out_dim_ = 1;
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("MLPClassifier.fit", X, y);
+        let Xa = d0["X"];
+        let ya = d0["y"];
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        self._set_classes(ya);
+        let k = self.n_classes_;
+        let rng = u.random_state(self._params["random_state"]);
+        // binary -> single logit; multiclass -> one logit per class
+        let out_dim = 1;
+        if k > 2 {
+            out_dim = k;
+        }
+        self.out_dim_ = out_dim;
+        let built = mlp_build_layers(d, self._params["hidden_layer_sizes"],
+                                     self._params["activation"], out_dim, rng);
+        let net = built["net"];
+        let opt = Adam(net.params(), float(self._params["learning_rate_init"]));
+        // targets: 1-D class indices for multiclass CE; 0/1 for binary BCE
+        let idxmap = u.build_class_index(self.classes_);
+        let yv = class_indices(list_of(ya), idxmap);
+        let targets = u.from_list(yv);
+        if k == 2 {
+            // BCE wants 0/1 in a (n, 1) array to match the (n, 1) logits
+            let t = list();
+            let i = 0;
+            while i < n {
+                t.push(yv[i]);
+                i += 1;
+            }
+            targets = u.from_rows(rows_of_col(t), 1);
+        }
+        let bs = int(self._params["batch_size"]);
+        if bs < 1 {
+            bs = n;
+        }
+        if bs > n {
+            bs = n;
+        }
+        let max_iter = int(self._params["max_iter"]);
+        let tol = float(self._params["tol"]);
+        let patience = int(self._params["patience"]);
+        let history = list();
+        let prev_loss = 1.0e18;
+        let stagnant = 0;
+        let ep = 0;
+        let final_loss = 0.0;
+        while ep < max_iter {
+            let order = rng.permutation(n);
+            let loss_sum = 0.0;
+            let seen = 0;
+            let start = 0;
+            while start < n {
+                let bsz = bs;
+                if start + bsz > n {
+                    bsz = n - start;
+                }
+                let bidx = list();
+                let q = 0;
+                while q < bsz {
+                    bidx.push(order[start + q]);
+                    q += 1;
+                }
+                let Xb = u.take_rows(Xa, bidx);
+                let tb = null;
+                if k == 2 {
+                    let tb_list = list();
+                    let q = 0;
+                    while q < bsz {
+                        tb_list.push(yv[bidx[q]]);
+                        q += 1;
+                    }
+                    tb = u.from_rows(rows_of_col(tb_list), 1);
+                } else {
+                    let tb_list = list();
+                    let q = 0;
+                    while q < bsz {
+                        tb_list.push(yv[bidx[q]]);
+                        q += 1;
+                    }
+                    tb = u.from_list(tb_list);
+                }
+                let loss_fn = loss_mse;
+                if k == 2 {
+                    loss_fn = loss_bce_logits;
+                } else {
+                    loss_fn = loss_cross_entropy;
+                }
+                loss_sum += mlp_train_batch(net, opt, Xb, tb, loss_fn) * float(bsz);
+                seen += bsz;
+                start += bsz;
+            }
+            let loss = u.safe_div(loss_sum, float(seen));
+            history.push(loss);
+            final_loss = loss;
+            ep += 1;
+            if abs(prev_loss - loss) < tol {
+                stagnant += 1;
+                if stagnant >= patience {
+                    break;
+                }
+            } else {
+                stagnant = 0;
+            }
+            prev_loss = loss;
+        }
+        self.net_ = net;
+        self.weights_ = mlp_weights_of(built["denses"]);
+        self.n_iter_ = ep;
+        self.train_loss_ = final_loss;
+        self.history_ = history;
+        self.n_features_in_ = d;
+        self._fitted = true;
+        return self;
+    }
+
+    /// Class probabilities: sigmoid of the logit (binary) or softmax over
+    /// logits (multiclass).
+    public fn predict_proba(self, X) {
+        let Xa = core.check_X("MLPClassifier.predict_proba", X);
+        core.check_n_features("MLPClassifier.predict_proba", self, Xa);
+        let logits = self.net_.forward(Xa);
+        let n = logits.shape[0];
+        let k = self.n_classes_;
+        let rows = list();
+        let r = 0;
+        while r < n {
+            let row = list();
+            if k == 2 {
+                let z = logits.data[r];
+                let p = 1.0 / (1.0 + exp(-z));
+                row.push(1.0 - p);
+                row.push(p);
+            } else {
+                let lr = list();
+                let c = 0;
+                while c < k {
+                    lr.push(logits.data[r * k + c]);
+                    c += 1;
+                }
+                row = u.softmax_list(lr);
+            }
+            rows.push(row);
+            r += 1;
+        }
+        return u.from_rows(rows, k);
+    }
+
+    public fn predict(self, X) {
+        let P = self.predict_proba(X);
+        return argmax_rows(P, self.classes_);
+    }
+
+    /// Plain-data snapshot: the weight arrays plus the shapes needed to
+    /// rebuild the layer stack.
+    public fn get_state(self) -> map {
+        return map("weights_", self.weights_,
+                   "n_features_in_", self.n_features_in_,
+                   "n_classes_", self.n_classes_,
+                   "classes_", self.classes_,
+                   "out_dim_", self.out_dim_,
+                   "n_iter_", self.n_iter_,
+                   "train_loss_", self.train_loss_,
+                   "_fitted", self._fitted);
+    }
+
+    public fn set_state(self, m: map) {
+        if m.has("weights_") {
+            self.weights_ = m["weights_"];
+        }
+        if m.has("n_classes_") {
+            self.n_classes_ = m["n_classes_"];
+        }
+        if m.has("classes_") {
+            self.classes_ = m["classes_"];
+        }
+        if m.has("out_dim_") {
+            self.out_dim_ = m["out_dim_"];
+        }
+        if m.has("n_iter_") {
+            self.n_iter_ = m["n_iter_"];
+        }
+        if m.has("train_loss_") {
+            self.train_loss_ = m["train_loss_"];
+        }
+        if m.has("n_features_in_") {
+            self.n_features_in_ = m["n_features_in_"];
+        }
+        if m.has("_fitted") {
+            self._fitted = m["_fitted"];
+        }
+        if self._fitted and m.has("weights_") {
+            let hidden = self._params["hidden_layer_sizes"];
+            let act = self._params["activation"];
+            let fresh = mlp_restore_net(self.n_features_in_, hidden, act,
+                                        self.out_dim_, self.weights_);
+            self.net_ = fresh["net"];
+        }
+        return self;
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new MLPClassifier());
+    }
 }

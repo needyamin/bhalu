@@ -59,6 +59,7 @@ MODULES = [
     ("classification", "Classification", "discrete-target estimators"),
     ("cluster", "Clustering", "unsupervised partitioning"),
     ("neighbors", "Neighbors", "nearest-neighbour queries and radius estimators"),
+    ("forecast", "Forecasting", "exponential smoothing and ARIMA time-series models"),
     ("ensemble", "Ensemble", "voting, bagging, stacking, boosting"),
     ("decomposition", "Decomposition", "linear and manifold dimensionality reduction"),
     ("feature", "Feature engineering", "scoring, selection, importance"),

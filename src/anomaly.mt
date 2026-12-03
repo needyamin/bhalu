@@ -1670,3 +1670,123 @@ public fn compare_detectors(detectors: list, X) -> list {
     }
     return out;
 }
+
+// ---------------------------------------------------------------------------
+// phase-4 addition: z-score detector
+// ---------------------------------------------------------------------------
+
+/// Per-feature z-score outlier detector: a row's raw score is the LARGEST
+/// absolute z across its features, so a single extreme coordinate flags the
+/// row. `contamination` sets the fraction of training rows labeled -1 (the
+/// highest scores), matching the other detectors.
+///
+/// Honest limitation, documented: per-feature z-scores assume roughly Gaussian
+/// marginals and miss outliers that are only visible in feature
+/// *combinations* — use IsolationForest or COPOD for that.
+public class ZScoreDetector extends BaseOutlierDetector {
+    public let mean_: list;
+    public let var_: list;
+    public let threshold_: float;
+
+    fn new(contamination: float = 0.1) {
+        self._init_od("ZScoreDetector");
+        self._params = map("contamination", contamination);
+        self.mean_ = list();
+        self.var_ = list();
+        self.threshold_ = 0.0;
+    }
+
+    /// Max-|z| score for every row against the fitted mean/std.
+    fn zscores(self, Xa) -> list {
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let out = list();
+        let i = 0;
+        while i < n {
+            let best = 0.0;
+            let c = 0;
+            while c < d {
+                let sd = sqrt(self.var_[c]);
+                if sd <= 0.0 {
+                    c += 1;
+                    continue;
+                }
+                let z = abs(Xa.data[i * d + c] - self.mean_[c]) / sd;
+                if z > best {
+                    best = z;
+                }
+                c += 1;
+            }
+            out.push(best);
+            i += 1;
+        }
+        return out;
+    }
+
+    public fn fit(self, X, y = null) {
+        let Xa = core.check_X("ZScoreDetector.fit", X);
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let means = u.col_means(Xa);
+        let vars_ = list();
+        let c = 0;
+        while c < d {
+            let s = 0.0;
+            let i = 0;
+            while i < n {
+                let dv = Xa.data[i * d + c] - means[c];
+                s += dv * dv;
+                i += 1;
+            }
+            vars_.push(u.safe_div(s, float(n)));
+            c += 1;
+        }
+        self.mean_ = means;
+        self.var_ = vars_;
+        let raw = self.zscores(Xa);
+        let thr = contamination_threshold(raw, float(self._params["contamination"]));
+        let signed = list();
+        let labels = list();
+        let i = 0;
+        while i < n {
+            signed.push(thr - raw[i]);
+            if signed[i] < 0.0 {
+                labels.push(-1.0);
+            } else {
+                labels.push(1.0);
+            }
+            i += 1;
+        }
+        self.threshold_ = thr;
+        self.decision_scores_ = signed;
+        self.labels_ = labels;
+        self.n_features_in_ = d;
+        self._fitted = true;
+        return self;
+    }
+
+    /// `threshold_ - max|z|`: positive = inlier, negative = outlier.
+    public fn decision_function(self, X) {
+        let Xa = core.check_X("ZScoreDetector.decision_function", X);
+        core.check_n_features("ZScoreDetector.decision_function", self, Xa);
+        let raw = self.zscores(Xa);
+        let out = list();
+        let i = 0;
+        while i < len(raw) {
+            out.push(self.threshold_ - raw[i]);
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    /// Raw max-|z| scores (higher = more anomalous).
+    public fn score_samples(self, X) {
+        let Xa = core.check_X("ZScoreDetector.score_samples", X);
+        core.check_n_features("ZScoreDetector.score_samples", self, Xa);
+        return u.from_list(self.zscores(Xa));
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new ZScoreDetector());
+    }
+}

@@ -1,4 +1,4 @@
-# `tests/` — 21 suites, one per module
+# `tests/` — 22 suites, one per module
 
 Each `test_*.mt` is a standalone Spid3r program with a `fn main()`. A non-zero
 exit code means failure; there is no test framework, no fixtures and no mocking.
@@ -22,7 +22,7 @@ These are **smoke tests first**. A suite constructs every estimator in its modul
 with non-degenerate parameters, fits it on deterministic synthetic data, calls
 `predict`/`transform`/`score`, and lets any runtime error fail the run. That is a
 deliberately broad net: it catches missing methods, shape mistakes, uninitialised
-fitted attributes and crashes across all 171 classes on every run.
+fitted attributes and crashes across all 178 classes on every run.
 
 On top of that, a few suites assert the invariants that would otherwise regress
 silently — the ones where "it ran" is not evidence of correctness:
@@ -34,6 +34,7 @@ silently — the ones where "it ran" is not evidence of correctness:
 | `test_ms.mt` | 12 | default scoring is R² for regressors and accuracy for classifiers; a fitted search reports `is_fitted()`, `family()` and predicts |
 | `test_pers.mt` | 4 | save/load round-trip preserves predictions; a corrupt checksum is rejected; a non-persistable class is refused *before* a file is written |
 | `test_expl.mt` | 4 | SHAP additivity holds to `1e-9` on both the sampling and the tree path |
+| `test_phase4.mt` | ~30 | z-score flags exactly the planted outliers; SMOTE balances, synthesises, reproduces; stepwise recovers the true subset and slopes; MLP separates blobs / fits the plane with identical persistence round-trips; ARIMA recovers φ and select_order picks (1,0,0); Holt-Winters beats naive and lands grid params in (0,1) |
 | `test_phase3.mt` | ~20 | feature-name resolution and selector validation; ColumnTransformer string selectors, widths, names-out and identical persistence round-trip; multi-metric cross_validate fields and the single-metric refusal; monotone constraints hold on both directions, cost fit quality, and reject malformed `monotonic_cst` |
 | `test_phase2.mt` | ~55 | CV-tuned linear models recover the sparse truth; isotonic monotonicity/clipping/interpolation; Poisson/Gamma/Tweedie slope recovery and convergence; k-NN neighbour membership and graph row sums; radius vote/proba/outlier policy; halving-random best_index_; callable scoring equals the named scorer; TargetEncoder OOF values differ; OHE infrequent grouping; LabelBinarizer shapes and inverse; LabelEncoder unseen-label throw; isotonic calibration proba normalisation |
 | `test_phase1.mt` | ~30 | the Phase-1 parity additions: calibration curve bins and ranges, exact loss values (hamming, jaccard, hinge, gamma deviance), pairwise distances, no-leakage time-series folds, group-safe splits, OOF probability rows summing to 1, permutation p-value bounds, `best_index_`/`best_params_` agreement, RidgeCV plane recovery, `MultiOutputRegressor` score and shape, bit-identical persistence of both new estimators, streamed mini-batch k-means recovering the three blobs |

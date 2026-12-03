@@ -68,6 +68,7 @@ deliberate trade-off; anything marked **exact** is solved to convergence.
 | `TheilSenRegressor` | repeated-median slope per feature | tolerates up to ~29 % gross outliers; **approximation** when subsampled |
 | `QuantileRegressor` | IRLS on the pinball loss | `quantile` in (0, 1) |
 | `DecisionTreeRegressor` | CART, squared error | `criterion` also accepts `absolute_error` and `friedman_mse`; `monotonic_cst` (list of -1/0/+1 per feature) enforces monotone predictions — see the note below |
+| `StepwiseRegressor` | forward selection (optional backward elimination) by AIC `n·ln(SSE/n)+2(k+1)` or BIC `+ln(n)·(k+1)` | greedy — not the globally best subset; `selected_features_` holds the chosen columns, `coef_` is aligned to them |
 | `RandomForestRegressor` | bagged CART with per-node feature subsampling | |
 | `ExtraTreesRegressor` | random feature **and** random threshold per node | lower variance, slightly higher bias |
 | `GradientBoostingRegressor` | Friedman GBM, squared-error gradients | `learning_rate`, `subsample`, `max_depth` |
@@ -291,6 +292,31 @@ classes, so it agrees with Cohen's kappa on the same predictions.
 `rand_score`, `normalized_mutual_info_score`, `adjusted_mutual_info_score`,
 `homogeneity_score`, `completeness_score`, `v_measure_score`,
 `fowlkes_mallows_score`, `contingency_matrix`.
+
+## Forecasting
+
+`ExponentialSmoothing(trend, seasonal, seasonal_periods)` — additive simple /
+Holt / Holt-Winters smoothing. `alpha`/`beta`/`gamma` are fitted by
+**coordinate grid search** (each 0.05…0.95 step 0.05, others held, two sweeps)
+— not continuous optimisation. Unused components stay 0.0. Fitted state:
+`level_`, `trend_`, `seasonal_` (factors rotated so index j belongs to forecast
+step j), `fitted_`, `resid_`. `forecast(h)` continues the recursion.
+
+`ARIMA(p, d, q)` — **Hannan-Rissanen** two-stage conditional least squares: a
+long AR bootstraps residuals, then the differenced series is regressed on its
+first `p` lags and `q` lagged residuals plus a constant. With `q = 0` this is
+exact conditional LS for the AR part; with `q > 0` it approximates the exact
+MLE statsmodels uses. `forecast(h)` recurses on the differenced scale with
+zero future residuals and integrates back level by level. `select_order(y,
+max_p, max_d, max_q)` grid-searches (p, d, q) by AIC. Residual diagnostics:
+`ll.ljung_box(model.resid_)` from landlord.
+
+**MLPClassifier / MLPRegressor** — sklearn-style wrappers over landlord's `nn`
+layer stack (the training loop lives in bhalu): hidden `Dense` layers with
+ReLU/Tanh/Sigmoid, raw-logit output heads, mini-batch Adam with early stopping
+on loss stagnation (`tol`, `patience`), binary = sigmoid + BCE-logits,
+multiclass = fused softmax cross-entropy, regressor = MSE. `sample_weight` is
+accepted and ignored.
 
 ## Neighbors
 

@@ -15,6 +15,7 @@ import "utils" as u;
 import { RandomState } from "utils";
 import "core" as core;
 import "tree" as tr;
+import { Sequential, Dense, ReLU, Tanh, Sigmoid, Adam, loss_mse } from "landlord/nn";
 import { BaseRegressor } from "core";
 
 // ---------------------------------------------------------------------------
@@ -4682,4 +4683,498 @@ fn glm_score(est, X, y, power: float) -> float {
         return 0.0;
     }
     return 1.0 - dev / nul;
+}
+
+// ---------------------------------------------------------------------------
+// phase-4 addition: stepwise regression
+// ---------------------------------------------------------------------------
+
+/// Forward-selection (with optional backward elimination) linear regression.
+///
+/// Candidate model = OLS on the currently selected columns; the criterion is
+/// AIC `n·ln(SSE/n) + 2(k+1)` or BIC `n·ln(SSE/n) + ln(n)·(k+1)` (k = number
+/// of selected features, +1 for the intercept). Forward adds the column with
+/// the lowest criterion while it improves; backward then drops any selected
+/// column whose removal lowers the criterion, repeated until stable.
+///
+/// Honest note, documented in algorithms.md: the criterion is computed on the
+/// training sample (no held-out split), and greedy search is not guaranteed to
+/// find the globally best subset.
+public class StepwiseRegressor extends BaseRegressor {
+    /// Column indices of the selected features, in selection order.
+    public let selected_features_: list;
+    /// Criterion value of the final model.
+    public let aic_: float;
+    public let bic_: float;
+
+    fn new(forward: bool = true, backward: bool = false, criterion: string = "aic",
+           max_features = null) {
+        self._init_reg("StepwiseRegressor");
+        self._params = map(
+            "forward", forward,
+            "backward", backward,
+            "criterion", criterion,
+            "max_features", max_features
+        );
+        self.selected_features_ = list();
+        self.aic_ = 0.0;
+        self.bic_ = 0.0;
+    }
+
+    /// OLS on `cols` -> map("sse", "k", "coef", "intercept"). Throws when the
+    /// design is singular (a dropped column was collinear with another).
+    fn ols_on(self, Xa, ya: list, cols: list) -> map {
+        let n = Xa.shape[0];
+        let sub = u.take_cols(Xa, cols);
+        let A = design_matrix(sub, true);
+        let coefs = lstsq_coef(A, ya, null);
+        let sse = 0.0;
+        let i = 0;
+        while i < n {
+            let pred = coefs[0];
+            let c = 0;
+            while c < len(cols) {
+                pred += coefs[c + 1] * sub.data[i * len(cols) + c];
+                c += 1;
+            }
+            let dv = pred - ya[i];
+            sse += dv * dv;
+            i += 1;
+        }
+        return map("sse", sse, "k", len(cols), "coef", coefs);
+    }
+
+    fn criterion_of(self, sse: float, k: int, n: int) -> float {
+        let crit = self._params["criterion"];
+        let penalty = 0.0;
+        if crit == "aic" {
+            penalty = 2.0 * float(k + 1);
+        } else if crit == "bic" {
+            penalty = ln(float(n)) * float(k + 1);
+        } else {
+            throw "StepwiseRegressor.fit: criterion must be 'aic' or 'bic'";
+        }
+        let s = u.safe_div(sse, float(n));
+        if s <= 0.0 {
+            s = 1.0e-12;
+        }
+        return float(n) * ln(s) + penalty;
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("StepwiseRegressor.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let ya = list_of(d0["y"]);
+        let crit = self._params["criterion"];
+        if crit != "aic" and crit != "bic" {
+            throw "StepwiseRegressor.fit: criterion must be 'aic' or 'bic'";
+        }
+        let cap = d;
+        if self._params["max_features"] != null {
+            cap = int(self._params["max_features"]);
+            if cap < 1 {
+                cap = 1;
+            }
+            if cap > d {
+                cap = d;
+            }
+        }
+        let selected = list();
+        let in_model = map();
+        if self._params["forward"] {
+            let best_c = 1.0e18;
+            let improved = true;
+            while improved and len(selected) < cap {
+                improved = false;
+                best_c = 1.0e18;
+                let best_col = -1;
+                let c = 0;
+                while c < d {
+                    if not in_model.has(string(c)) {
+                        let trial = list();
+                        let g = 0;
+                        while g < len(selected) {
+                            trial.push(selected[g]);
+                            g += 1;
+                        }
+                        trial.push(c);
+                        let m = self.ols_on(Xa, ya, trial);
+                        let val = self.criterion_of(m["sse"], m["k"], n);
+                        if val < best_c {
+                            best_c = val;
+                            best_col = c;
+                        }
+                    }
+                    c += 1;
+                }
+                if best_col >= 0 {
+                    // accept only if it improves over the current model
+                    let cur_c = 1.0e18;
+                    if len(selected) > 0 {
+                        let m0 = self.ols_on(Xa, ya, selected);
+                        cur_c = self.criterion_of(m0["sse"], m0["k"], n);
+                    }
+                    if best_c < cur_c {
+                        selected.push(best_col);
+                        in_model[string(best_col)] = true;
+                        improved = true;
+                    }
+                }
+            }
+            if len(selected) == 0 {
+                // nothing improved over an empty model: fall back to the
+                // single best column so the estimator is still usable
+                let c = 0;
+                let bc = 0;
+                let bv = 1.0e18;
+                while c < d {
+                    let m = self.ols_on(Xa, ya, list(c));
+                    let val = self.criterion_of(m["sse"], m["k"], n);
+                    if val < bv {
+                        bv = val;
+                        bc = c;
+                    }
+                    c += 1;
+                }
+                selected.push(bc);
+                in_model[string(bc)] = true;
+            }
+        } else {
+            // no forward pass: start from the full model
+            let c = 0;
+            while c < d {
+                selected.push(c);
+                in_model[string(c)] = true;
+                c += 1;
+            }
+        }
+        if self._params["backward"] {
+            let dropped = true;
+            while dropped {
+                dropped = false;
+                if len(selected) <= 1 {
+                    break;
+                }
+                let m0 = self.ols_on(Xa, ya, selected);
+                let cur = self.criterion_of(m0["sse"], m0["k"], n);
+                let best_drop = -1;
+                let best_val = cur;
+                let g = 0;
+                while g < len(selected) {
+                    let trial = list();
+                    let q = 0;
+                    while q < len(selected) {
+                        if q != g {
+                            trial.push(selected[q]);
+                        }
+                        q += 1;
+                    }
+                    let m1 = self.ols_on(Xa, ya, trial);
+                    let val = self.criterion_of(m1["sse"], m1["k"], n);
+                    if val < best_val {
+                        best_val = val;
+                        best_drop = g;
+                    }
+                    g += 1;
+                }
+                if best_drop >= 0 {
+                    in_model.erase(string(selected[best_drop]));
+                    selected.pop_at(best_drop);
+                    dropped = true;
+                }
+            }
+        }
+        let final = self.ols_on(Xa, ya, selected);
+        let coefs = final["coef"];
+        let slope = list();
+        let c2 = 1;
+        while c2 < len(coefs) {
+            slope.push(coefs[c2]);
+            c2 += 1;
+        }
+        self.coef_ = slope;
+        self.intercept_ = coefs[0];
+        self.selected_features_ = selected;
+        self.aic_ = self.criterion_of(final["sse"], final["k"], n);
+        self.bic_ = self.criterion_of(final["sse"], final["k"], n);
+        self.n_features_in_ = d;
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("StepwiseRegressor.predict", X);
+        core.check_n_features("StepwiseRegressor.predict", self, Xa);
+        let sub = u.take_cols(Xa, self.selected_features_);
+        return linear_predict(sub, self.coef_, self.intercept_, false);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new StepwiseRegressor());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// phase-4 addition: MLP regressor (sklearn-style wrapper over landlord nn)
+// ---------------------------------------------------------------------------
+//
+// The layer-building/training helpers mirror the private ones in
+// classification.mt. They are duplicated rather than shared because
+// classification.mt already imports regression.mt — a reverse import would be
+// circular.
+
+/// A flat list as (n, 1) rows (local helper).
+fn rows_of_col(xs: list) -> list {
+    let rows = list();
+    let i = 0;
+    while i < len(xs) {
+        rows.push(list(xs[i]));
+        i += 1;
+    }
+    return rows;
+}
+
+/// Build the layer stack: hidden Dense + activations, then a raw 1-unit
+/// output head (the MSE loss is applied on the logits directly).
+fn mlp_build_layers(d: int, hidden: list, activation: string, out_dim: int, rng) -> map {
+    let layers = list();
+    let denses = list();
+    let prev = d;
+    let h = 0;
+    while h < len(hidden) {
+        let units = int(hidden[h]);
+        if units < 1 {
+            throw "MLP: hidden layer sizes must be >= 1";
+        }
+        let dense = Dense(prev, units, rng.randint(2147483647), "he");
+        denses.push(dense);
+        layers.push(dense);
+        if activation == "relu" {
+            layers.push(ReLU());
+        } else if activation == "tanh" {
+            layers.push(Tanh());
+        } else if activation == "sigmoid" {
+            layers.push(Sigmoid());
+        } else {
+            throw "MLP: activation must be 'relu', 'tanh' or 'sigmoid'";
+        }
+        prev = units;
+        h += 1;
+    }
+    let out = Dense(prev, out_dim, rng.randint(2147483647), "he");
+    denses.push(out);
+    layers.push(out);
+    return map("net", Sequential(layers), "denses", denses);
+}
+
+/// Collect [W0, b0, W1, b1, ...] from the Dense layers.
+fn mlp_weights_of(denses: list) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(denses) {
+        out.push(denses[i].W);
+        out.push(denses[i].b);
+        i += 1;
+    }
+    return out;
+}
+
+/// Rebuild the Dense layers from a saved weights list.
+fn mlp_restore_net(d: int, hidden: list, activation: string, out_dim: int, weights: list) -> map {
+    let fresh = mlp_build_layers(d, hidden, activation, out_dim, u.random_state(0));
+    let denses = fresh["denses"];
+    if len(weights) != 2 * len(denses) {
+        throw "MLP set_state: weights list does not match the architecture";
+    }
+    let i = 0;
+    while i < len(denses) {
+        denses[i].W = weights[2 * i];
+        denses[i].b = weights[2 * i + 1];
+        i += 1;
+    }
+    return fresh;
+}
+
+/// One training step: forward, loss, backward, Adam step. Returns the loss.
+fn mlp_train_batch(net, opt, Xb, targets, loss_fn) -> float {
+    let pred = net.forward(Xb);
+    let out = loss_fn(targets, pred);
+    net.backward(out["grad"]);
+    opt.step(net.params());
+    return out["loss"];
+}
+
+/// Multilayer perceptron regressor trained with mini-batch Adam on the MSE
+/// loss (linear output head). Mirrors `MLPClassifier` — the training loop
+/// lives here because landlord's `nn` provides only forward/backward.
+/// `sample_weight` is accepted and ignored (documented).
+public class MLPRegressor extends BaseRegressor {
+    public let n_iter_: int;
+    public let train_loss_: float;
+    public let history_: list;
+    public let weights_: list;
+    /// Live layer stack (rebuilt on load; never serialised directly).
+    public let net_: any;
+
+    fn new(hidden_layer_sizes = list(64), activation: string = "relu",
+           solver: string = "adam", learning_rate_init: float = 0.001,
+           max_iter: int = 200, batch_size: int = 32, tol: float = 1.0e-4,
+           patience: int = 10, random_state = null) {
+        self._init_reg("MLPRegressor");
+        self._params = map(
+            "hidden_layer_sizes", hidden_layer_sizes,
+            "activation", activation,
+            "solver", solver,
+            "learning_rate_init", learning_rate_init,
+            "max_iter", max_iter,
+            "batch_size", batch_size,
+            "tol", tol,
+            "patience", patience,
+            "random_state", random_state
+        );
+        self.n_iter_ = 0;
+        self.train_loss_ = 0.0;
+        self.history_ = list();
+        self.weights_ = list();
+        self.net_ = null;
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("MLPRegressor.fit", X, y);
+        let Xa = d0["X"];
+        let ya = d0["y"];
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let rng = u.random_state(self._params["random_state"]);
+        let built = mlp_build_layers(d, self._params["hidden_layer_sizes"],
+                                     self._params["activation"], 1, rng);
+        let net = built["net"];
+        let opt = Adam(net.params(), float(self._params["learning_rate_init"]));
+        // targets as an (n, 1) array to match the (n, 1) logits
+        let ycol = list();
+        let i = 0;
+        while i < n {
+            ycol.push(ya.data[i]);
+            i += 1;
+        }
+        let targets = u.from_rows(rows_of_col(ycol), 1);
+        let bs = int(self._params["batch_size"]);
+        if bs < 1 {
+            bs = n;
+        }
+        if bs > n {
+            bs = n;
+        }
+        let max_iter = int(self._params["max_iter"]);
+        let tol = float(self._params["tol"]);
+        let patience = int(self._params["patience"]);
+        let history = list();
+        let prev_loss = 1.0e18;
+        let stagnant = 0;
+        let ep = 0;
+        let final_loss = 0.0;
+        while ep < max_iter {
+            let order = rng.permutation(n);
+            let loss_sum = 0.0;
+            let seen = 0;
+            let start = 0;
+            while start < n {
+                let bsz = bs;
+                if start + bsz > n {
+                    bsz = n - start;
+                }
+                let bidx = list();
+                let q = 0;
+                while q < bsz {
+                    bidx.push(order[start + q]);
+                    q += 1;
+                }
+                let Xb = u.take_rows(Xa, bidx);
+                let tb_list = list();
+                let w = 0;
+                while w < bsz {
+                    tb_list.push(ya.data[bidx[w]]);
+                    w += 1;
+                }
+                let tb = u.from_rows(rows_of_col(tb_list), 1);
+                loss_sum += mlp_train_batch(net, opt, Xb, tb, loss_mse) * float(bsz);
+                seen += bsz;
+                start += bsz;
+            }
+            let loss = u.safe_div(loss_sum, float(seen));
+            history.push(loss);
+            final_loss = loss;
+            ep += 1;
+            if abs(prev_loss - loss) < tol {
+                stagnant += 1;
+                if stagnant >= patience {
+                    break;
+                }
+            } else {
+                stagnant = 0;
+            }
+            prev_loss = loss;
+        }
+        self.net_ = net;
+        self.weights_ = mlp_weights_of(built["denses"]);
+        self.n_iter_ = ep;
+        self.train_loss_ = final_loss;
+        self.history_ = history;
+        self.n_features_in_ = d;
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("MLPRegressor.predict", X);
+        core.check_n_features("MLPRegressor.predict", self, Xa);
+        let logits = self.net_.forward(Xa);
+        let out = list();
+        let i = 0;
+        while i < len(logits.data) {
+            out.push(logits.data[i]);
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn get_state(self) -> map {
+        return map("weights_", self.weights_,
+                   "n_features_in_", self.n_features_in_,
+                   "n_iter_", self.n_iter_,
+                   "train_loss_", self.train_loss_,
+                   "_fitted", self._fitted);
+    }
+
+    public fn set_state(self, m: map) {
+        if m.has("weights_") {
+            self.weights_ = m["weights_"];
+        }
+        if m.has("n_iter_") {
+            self.n_iter_ = m["n_iter_"];
+        }
+        if m.has("train_loss_") {
+            self.train_loss_ = m["train_loss_"];
+        }
+        if m.has("n_features_in_") {
+            self.n_features_in_ = m["n_features_in_"];
+        }
+        if m.has("_fitted") {
+            self._fitted = m["_fitted"];
+        }
+        if self._fitted and m.has("weights_") {
+            let fresh = mlp_restore_net(self.n_features_in_,
+                                        self._params["hidden_layer_sizes"],
+                                        self._params["activation"], 1,
+                                        self.weights_);
+            self.net_ = fresh["net"];
+        }
+        return self;
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new MLPRegressor());
+    }
 }

@@ -3060,3 +3060,138 @@ public class LabelBinarizer extends BaseTransformer {
         return self._inherit_params(new LabelBinarizer());
     }
 }
+
+// ---------------------------------------------------------------------------
+// phase-4 addition: SMOTE class-imbalance resampling
+// ---------------------------------------------------------------------------
+
+/// Synthetic Minority Oversampling Technique (Chawla et al., 2002).
+///
+/// `fit_resample(X, y)` returns a rebalanced `(X, y)`: every minority class is
+/// grown up to the majority count by synthesising points on the segments
+/// between a minority row and one of its `k_neighbors` nearest minority
+/// neighbours — `x_new = x + u * (nbr - x)`, `u ~ Uniform(0, 1)`.
+/// Multiclass: every class below the majority count is oversampled.
+///
+/// Deliberately NOT a transformer: it has no `transform` (new rows cannot be
+/// "oversampled"), so it does not fit the estimator protocol, is not
+/// Pipeline-compatible, and is not persistable — call it once before
+/// `fit`, e.g. `let r = smt.fit_resample(X, y); model.fit(r["X"], r["y"])`.
+/// Classes with a single sample are skipped (no neighbour to interpolate
+/// with); `k_neighbors` is clamped to the class size at runtime.
+public class SMOTE {
+    /// Neighbours used per synthetic point.
+    public let k_neighbors: int;
+    /// Seeded source of randomness (null = nondeterministic).
+    public let random_state: any;
+
+    fn new(k_neighbors: int = 5, random_state = null) {
+        self.k_neighbors = k_neighbors;
+        self.random_state = random_state;
+    }
+
+    public fn fit_resample(self, X, y) -> map {
+        let Xa = core.check_X("SMOTE.fit_resample", X);
+        let ya = core.to_1d(y, "SMOTE.fit_resample");
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let k_req = self.k_neighbors;
+        if k_req < 1 {
+            throw "SMOTE.fit_resample: k_neighbors must be >= 1";
+        }
+        let rng = u.random_state(self.random_state);
+        // per-class row index lists
+        let cls = u.unique_floats(list_of_col(ya));
+        let idx_by = map();
+        let counts = list();
+        let ci = 0;
+        while ci < len(cls) {
+            let members = list();
+            let r = 0;
+            while r < n {
+                if ya.data[r] == cls[ci] {
+                    members.push(r);
+                }
+                r += 1;
+            }
+            idx_by[string(cls[ci])] = members;
+            counts.push(len(members));
+            ci += 1;
+        }
+        let majority = 0;
+        ci = 0;
+        while ci < len(counts) {
+            if counts[ci] > majority {
+                majority = counts[ci];
+            }
+            ci += 1;
+        }
+        // keep every original row, append synthetic ones
+        let out_rows = list();
+        let out_labels = list();
+        let r = 0;
+        while r < n {
+            out_rows.push(u.row_list(Xa, r, d));
+            out_labels.push(ya.data[r]);
+            r += 1;
+        }
+        let ci2 = 0;
+        while ci2 < len(cls) {
+            let members = idx_by[string(cls[ci2])];
+            let need = majority - len(members);
+            if need <= 0 {
+                ci2 += 1;
+                continue;
+            }
+            if len(members) < 2 {
+                // a lone sample has no neighbour to interpolate with — skip
+                // and report honestly
+                ci2 += 1;
+                continue;
+            }
+            let k = k_req;
+            if k > len(members) - 1 {
+                k = len(members) - 1;
+            }
+            let sub = u.take_rows(Xa, members);
+            let D = u.pairwise_distances(sub, null, "euclidean");
+            let made = 0;
+            while made < need {
+                let pos = rng.randint(len(members));
+                let nbrs = u.kneighbors_rows(D, pos, k + 1, true);
+                let pick = nbrs[rng.randint(k)];
+                let src_row = members[pos];
+                let nbr_row = members[pick];
+                let uu = rng.uniform(0.0, 1.0);
+                let row = list();
+                let c = 0;
+                while c < d {
+                    let a = Xa.data[src_row * d + c];
+                    let b = Xa.data[nbr_row * d + c];
+                    row.push(a + uu * (b - a));
+                    c += 1;
+                }
+                out_rows.push(row);
+                out_labels.push(cls[ci2]);
+                made += 1;
+            }
+            ci2 += 1;
+        }
+        return map("X", u.from_rows(out_rows, d), "y", u.from_list(out_labels));
+    }
+
+    public fn clone(self) {
+        return self;
+    }
+}
+
+/// A 1-D NDArray as a plain list (SMOTE-local helper).
+fn list_of_col(a) -> list {
+    let out = list();
+    let i = 0;
+    while i < len(a.data) {
+        out.push(a.data[i]);
+        i += 1;
+    }
+    return out;
+}
