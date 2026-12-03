@@ -441,6 +441,12 @@ public fn default_registry() -> map {
     r["PolynomialRegression"] = fn() { return reg.PolynomialRegression(); };
     r["Ridge"] = fn() { return reg.Ridge(); };
     r["RidgeCV"] = fn() { return reg.RidgeCV(); };
+    r["LassoCV"] = fn() { return reg.LassoCV(); };
+    r["ElasticNetCV"] = fn() { return reg.ElasticNetCV(); };
+    r["IsotonicRegression"] = fn() { return reg.IsotonicRegression(); };
+    r["PoissonRegressor"] = fn() { return reg.PoissonRegressor(); };
+    r["GammaRegressor"] = fn() { return reg.GammaRegressor(); };
+    r["TweedieRegressor"] = fn() { return reg.TweedieRegressor(); };
     r["MultiOutputRegressor"] = fn() { return reg.MultiOutputRegressor(); };
     r["Lasso"] = fn() { return reg.Lasso(); };
     r["ElasticNet"] = fn() { return reg.ElasticNet(); };

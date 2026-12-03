@@ -11,6 +11,7 @@ import "utils" as u;
 import { RandomState } from "utils";
 import "core" as core;
 import "tree" as tr;
+import { IsotonicRegression } from "regression";
 import { BaseClassifier } from "core";
 
 // ---------------------------------------------------------------------------
@@ -4986,6 +4987,17 @@ public class OneVsRestClassifier extends BaseClassifier {
 
 /// Calibrate a classifier's probabilities with Platt scaling, fitted on
 /// out-of-fold predictions from an internal stratified K-fold split.
+/// A flat list as an (n, 1) NDArray (calibration scores).
+fn rows_of_col(xs: list) {
+    let rows = list();
+    let i = 0;
+    while i < len(xs) {
+        rows.push(list(xs[i]));
+        i += 1;
+    }
+    return rows;
+}
+
 public class CalibratedClassifierCV extends BaseClassifier {
     public let calibrators_: list;
     public let base_: BaseClassifier;
@@ -5007,6 +5019,10 @@ public class CalibratedClassifierCV extends BaseClassifier {
         let base = self._params["estimator"];
         if base == null {
             throw "CalibratedClassifierCV.fit: estimator is required";
+        }
+        let method = self._params["method"];
+        if method != "sigmoid" and method != "isotonic" {
+            throw "CalibratedClassifierCV.fit: method must be 'sigmoid' or 'isotonic'";
         }
         let folds = int(self._params["cv"]);
         if folds < 2 {
@@ -5095,7 +5111,14 @@ public class CalibratedClassifierCV extends BaseClassifier {
                 }
                 i += 1;
             }
-            cals.push(fit_platt(scores, labels));
+            if self._params["method"] == "isotonic" {
+                // monotone map from the OOF scores onto {0, 1}, clamped
+                let iso = IsotonicRegression(true, "clip", 0.0, 1.0);
+                iso.fit(u.from_rows(rows_of_col(scores), 1), u.from_list(labels));
+                cals.push(iso);
+            } else {
+                cals.push(fit_platt(scores, labels));
+            }
             c2 += 1;
         }
         // final model on all data
@@ -5121,7 +5144,12 @@ public class CalibratedClassifierCV extends BaseClassifier {
             while c < k {
                 let cal = self.calibrators_[c];
                 let s = P.data[r * P.shape[1] + c];
-                let v = u.sigmoid_scalar(cal["a"] * u.logit(s) + cal["b"]);
+                let v = 0.0;
+                if self._params["method"] == "isotonic" {
+                    v = cal.predict(u.from_rows(list(list(s)), 1)).data[0];
+                } else {
+                    v = u.sigmoid_scalar(cal["a"] * u.logit(s) + cal["b"]);
+                }
                 row.push(v);
                 c += 1;
             }

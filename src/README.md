@@ -14,7 +14,7 @@ everything else is allowed to depend on.
 | 0 · foundation | `utils.mt` | `landlord` only |
 | 1 · protocol | `core.mt` | `utils` |
 | 2 · shared machinery | `tree.mt`, `metrics.mt` | `utils`, `core` |
-| 3 · estimators | `preprocessing.mt`, `regression.mt`, `classification.mt`, `cluster.mt`, `decomposition.mt`, `anomaly.mt` | layers 0–2 |
+| 3 · estimators | `preprocessing.mt`, `regression.mt`, `classification.mt`, `cluster.mt`, `neighbors.mt`, `decomposition.mt`, `anomaly.mt` | layers 0–2 |
 | 4 · composites | `ensemble.mt`, `feature.mt`, `model_selection.mt`, `pipeline.mt` | layers 0–3 |
 | 5 · applied | `explain.mt`, `persistence.mt`, `neural.mt`, `plot.mt` | layers 0–4 |
 | 6 · surface | `lib.mt` (generated), `cli.mt` | all of the above |
@@ -34,6 +34,7 @@ only two upward edges inside a layer.
 | `regression.mt` | 20 regressors, from `LinearRegression` to `GaussianProcessRegressor` |
 | `classification.mt` | 26 classifiers, including `SVC`, `GaussianNB`, `MLPClassifier` |
 | `cluster.mt` | 15 clusterers, from `KMeans` to `SpectralClustering` |
+| `neighbors.mt` | `NearestNeighbors` queries, `RadiusNeighborsClassifier` / `RadiusNeighborsRegressor` |
 | `ensemble.mt` | 10 combiners: forests, boosting, bagging, voting, stacking |
 | `decomposition.mt` | 10 transformers: PCA family, ICA, NMF, factor analysis, LDA |
 | `feature.mt` | scorers, selectors, `RFE`, `permutation_importance` |

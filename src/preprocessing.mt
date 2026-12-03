@@ -925,7 +925,14 @@ public class LabelEncoder extends BaseTransformer {
         let out = list();
         let i = 0;
         while i < len(a.data) {
-            out.push(float(u.class_index_of(idx, a.data[i])));
+            let pos = u.class_index_of(idx, a.data[i]);
+            if pos < 0 {
+                // sklearn raises here; silently emitting -1 would poison
+                // every downstream metric
+                throw "LabelEncoder.transform: unseen label " + string(a.data[i]) +
+                      " (fitted classes: " + string(self.classes_) + ")";
+            }
+            out.push(float(pos));
             i += 1;
         }
         return u.from_list(out);
@@ -960,36 +967,185 @@ public class LabelEncoder extends BaseTransformer {
 public class OneHotEncoder extends BaseTransformer {
     public let categories_: list;
     public let n_output_features_: int;
+    /// Per column: the values grouped into the single "infrequent" column
+    /// (empty list when every category was kept).
+    public let infrequent_categories_: list;
 
-    fn new(drop_first: bool = false, handle_unknown: string = "error") {
+    fn new(drop_first: bool = false, handle_unknown: string = "error",
+           min_frequency = null, max_categories = null) {
         self._init_tr("OneHotEncoder");
-        self._params = map("drop_first", drop_first, "handle_unknown", handle_unknown);
+        self._params = map(
+            "drop_first", drop_first,
+            "handle_unknown", handle_unknown,
+            "min_frequency", min_frequency,
+            "max_categories", max_categories
+        );
         self.categories_ = list();
         self.n_output_features_ = 0;
+        self.infrequent_categories_ = list();
     }
 
     public fn fit(self, X, y = null) {
         let Xa = core.check_X("OneHotEncoder.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let minf = self._params["min_frequency"];
+        let maxc = self._params["max_categories"];
         let cats = list();
+        let infreqs = list();
         let c = 0;
         while c < d {
-            let col = list();
+            // counts per distinct value
+            let vals = list();
+            let cnts = list();
             let r = 0;
             while r < n {
-                col.push(Xa.data[r * d + c]);
+                let v = Xa.data[r * d + c];
+                let pos = -1;
+                let t = 0;
+                while t < len(vals) {
+                    if vals[t] == v {
+                        pos = t;
+                        break;
+                    }
+                    t += 1;
+                }
+                if pos < 0 {
+                    vals.push(v);
+                    cnts.push(1.0);
+                } else {
+                    cnts[pos] += 1.0;
+                }
                 r += 1;
             }
-            cats.push(u.unique_floats(col));
+            // order by value (deterministic) before applying the thresholds
+            let ord = u.argsort_floats(vals, false);
+            let svals = list();
+            let scnts = list();
+            let oi = 0;
+            while oi < len(ord) {
+                svals.push(vals[ord[oi]]);
+                scnts.push(cnts[ord[oi]]);
+                oi += 1;
+            }
+            // threshold: count >= min_frequency (fraction when < 1)
+            let thr = 0.0;
+            if minf != null {
+                thr = float(minf);
+                if thr < 1.0 {
+                    thr = thr * float(n);
+                }
+            }
+            let keep_flags = list();
+            let i = 0;
+            while i < len(svals) {
+                let keep = true;
+                if minf != null and scnts[i] < thr {
+                    keep = false;
+                }
+                keep_flags.push(keep);
+                i += 1;
+            }
+            // max_categories: keep the most frequent (maxc - 1) values
+            if maxc != null {
+                let cap = int(maxc);
+                let kept_now = 0;
+                i = 0;
+                while i < len(keep_flags) {
+                    if keep_flags[i] {
+                        kept_now += 1;
+                    }
+                    i += 1;
+                }
+                if kept_now > cap - 1 {
+                    // rank kept values by count desc, ties by value asc
+                    let ranks = list();
+                    i = 0;
+                    while i < len(svals) {
+                        if keep_flags[i] {
+                            ranks.push(map("i", i, "c", scnts[i], "v", svals[i]));
+                        }
+                        i += 1;
+                    }
+                    // insertion sort on (count desc, value asc)
+                    let sorted = list();
+                    let q = 0;
+                    while q < len(ranks) {
+                        let item = ranks[q];
+                        let pos = len(sorted);
+                        let w = 0;
+                        while w < len(sorted) {
+                            let other = sorted[w];
+                            if other["c"] < item["c"] or (other["c"] == item["c"] and other["v"] > item["v"]) {
+                                pos = w;
+                                break;
+                            }
+                            w += 1;
+                        }
+                        // manual insertion (lists have no insert_at)
+                        sorted.push(item);
+                        let ww = len(sorted) - 1;
+                        while ww > pos {
+                            sorted[ww] = sorted[ww - 1];
+                            ww -= 1;
+                        }
+                        sorted[pos] = item;
+                        q += 1;
+                    }
+                    // mark everything after the cap as infrequent
+                    let w2 = cap - 1;
+                    while w2 < len(sorted) {
+                        keep_flags[sorted[w2]["i"]] = false;
+                        w2 += 1;
+                    }
+                }
+            }
+            let kept = list();
+            let inf = list();
+            i = 0;
+            while i < len(svals) {
+                if keep_flags[i] {
+                    kept.push(svals[i]);
+                } else {
+                    inf.push(svals[i]);
+                }
+                i += 1;
+            }
+            if len(kept) == 0 {
+                // everything rare: keep the single most frequent value so the
+                // column is still representable
+                let best = 0;
+                i = 1;
+                while i < len(svals) {
+                    if scnts[i] > scnts[best] {
+                        best = i;
+                    }
+                    i += 1;
+                }
+                kept.push(svals[best]);
+                inf = list();
+                i = 0;
+                while i < len(svals) {
+                    if svals[i] != svals[best] {
+                        inf.push(svals[i]);
+                    }
+                    i += 1;
+                }
+            }
+            cats.push(kept);
+            infreqs.push(inf);
             c += 1;
         }
         self.categories_ = cats;
+        self.infrequent_categories_ = infreqs;
         let total = 0;
         let i = 0;
         while i < d {
             let k = len(cats[i]);
-            if self._params["drop_first"] and k > 1 {
+            if len(infreqs[i]) > 0 {
+                k += 1;
+            }
+            if self._params["drop_first"] and len(cats[i]) > 1 {
                 k -= 1;
             }
             total += k;
@@ -1012,7 +1168,10 @@ public class OneHotEncoder extends BaseTransformer {
         let c = 0;
         while c < d {
             let k = len(self.categories_[c]);
-            if drop_first and k > 1 {
+            if len(self.infrequent_categories_[c]) > 0 {
+                k += 1;
+            }
+            if drop_first and len(self.categories_[c]) > 1 {
                 k -= 1;
             }
             widths.push(k);
@@ -1032,13 +1191,26 @@ public class OneHotEncoder extends BaseTransformer {
             while col < d {
                 let v = Xa.data[r * d + col];
                 let cats = self.categories_[col];
+                let inf = self.infrequent_categories_[col];
+                let has_inf = len(inf) > 0;
                 let pos = -1;
                 let t = 0;
                 while t < len(cats) {
                     if cats[t] == v {
                         pos = t;
+                        break;
                     }
                     t += 1;
+                }
+                if pos < 0 and has_inf {
+                    let t2 = 0;
+                    while t2 < len(inf) {
+                        if inf[t2] == v {
+                            pos = len(cats);
+                            break;
+                        }
+                        t2 += 1;
+                    }
                 }
                 if pos < 0 {
                     if unknown == "ignore" {
@@ -1048,9 +1220,9 @@ public class OneHotEncoder extends BaseTransformer {
                     }
                 }
                 if pos >= 0 {
-                    if drop_first and pos == 0 and len(cats) > 1 {
+                    if drop_first and len(cats) > 1 and pos == 0 {
                         pos = -1;
-                    } else if drop_first {
+                    } else if drop_first and len(cats) > 1 {
                         pos = pos - 1;
                     }
                     if pos >= 0 and pos < widths[col] {
@@ -1078,6 +1250,9 @@ public class OneHotEncoder extends BaseTransformer {
             while t < len(cats) {
                 out.push("f" + string(c) + "_" + ll.fmt_val(cats[t]));
                 t += 1;
+            }
+            if len(self.infrequent_categories_[c]) > 0 {
+                out.push("f" + string(c) + "_infrequent");
             }
             c += 1;
         }
@@ -1192,13 +1367,31 @@ public class OrdinalEncoder extends BaseTransformer {
 /// target information into the training rows. Use it inside a
 /// `model_selection.cross_val_score` run (where it is re-fitted per fold) and
 /// never on the held-out test set.
+/// A flat row-major list as rows of width `d`.
+fn rows_of_d(flat: list, n: int, d: int) -> list {
+    let rows = list();
+    let r = 0;
+    while r < n {
+        let row = list();
+        let c = 0;
+        while c < d {
+            row.push(flat[r * d + c]);
+            c += 1;
+        }
+        rows.push(row);
+        r += 1;
+    }
+    return rows;
+}
+
 public class TargetEncoder extends BaseTransformer {
     public let encodings_: list;
     public let global_mean_: float;
 
-    fn new(smoothing: float = 1.0) {
+    fn new(smoothing: float = 1.0, cv: int = 0, random_state = null) {
         self._init_tr("TargetEncoder");
-        self._params = map("smoothing", smoothing);
+        self._params = map("smoothing", smoothing, "cv", cv,
+                           "random_state", random_state);
         self.encodings_ = list();
         self.global_mean_ = 0.0;
     }
@@ -1247,6 +1440,92 @@ public class TargetEncoder extends BaseTransformer {
         self.n_features_in_ = d;
         self._fitted = true;
         return self;
+    }
+
+    /// Training-time encoding. With `cv > 1` every row is encoded from the
+    /// categories seen OUTSIDE its fold (internal k-fold), so the encoding
+    /// carries no information about the row's own target — the leak that the
+    /// plain `cv = 0` path has. `transform` on new data always uses the
+    /// full-data encodings fitted by `fit`.
+    public fn fit_transform(self, X, y = null) {
+        self.fit(X, y);
+        let folds = int(self._params["cv"]);
+        if folds <= 1 {
+            return self.transform(X);
+        }
+        let Xa = core.check_X("TargetEncoder.fit_transform", X);
+        let ya = core.to_1d(y, "TargetEncoder.fit_transform");
+        let n = Xa.shape[0];
+        let d = Xa.shape[1];
+        let smooth = float(self._params["smoothing"]);
+        let rng = u.random_state(self._params["random_state"]);
+        let parts = u.kfold_indices(n, folds, true, rng);
+        let out = list();
+        let i = 0;
+        while i < n * d {
+            out.push(0.0);
+            i += 1;
+        }
+        let f = 0;
+        while f < len(parts) {
+            let te = parts[f];
+            let tr = list();
+            let g = 0;
+            while g < len(parts) {
+                if g != f {
+                    let q = 0;
+                    while q < len(parts[g]) {
+                        tr.push(parts[g][q]);
+                        q += 1;
+                    }
+                }
+                g += 1;
+            }
+            // fold statistics from the training part only
+            let gsum = 0.0;
+            let q1 = 0;
+            while q1 < len(tr) {
+                gsum += ya.data[tr[q1]];
+                q1 += 1;
+            }
+            let gmean = u.safe_div(gsum, float(len(tr)));
+            let c = 0;
+            while c < d {
+                let keys = list();
+                let sums = list();
+                let counts = list();
+                let q = 0;
+                while q < len(tr) {
+                    let r = tr[q];
+                    let key = ll.fmt_val(Xa.data[r * d + c]);
+                    let pos = index_of_string(keys, key);
+                    if pos < 0 {
+                        keys.push(key);
+                        sums.push(ya.data[r]);
+                        counts.push(1.0);
+                    } else {
+                        sums[pos] += ya.data[r];
+                        counts[pos] += 1.0;
+                    }
+                    q += 1;
+                }
+                let q2 = 0;
+                while q2 < len(te) {
+                    let r = te[q2];
+                    let key = ll.fmt_val(Xa.data[r * d + c]);
+                    let pos = index_of_string(keys, key);
+                    let enc = gmean;
+                    if pos >= 0 {
+                        enc = (sums[pos] + smooth * gmean) / (counts[pos] + smooth);
+                    }
+                    out[r * d + c] = enc;
+                    q2 += 1;
+                }
+                c += 1;
+            }
+            f += 1;
+        }
+        return u.from_rows(rows_of_d(out, n, d), d);
     }
 
     public fn transform(self, X) {
@@ -2653,5 +2932,131 @@ public class OutlierClipper extends BaseTransformer {
 
     public fn clone(self) {
         return self._inherit_params(new OutlierClipper());
+    }
+}
+
+/// Binarise labels: binary problems get one column (1 for the positive
+/// class), multiclass gets one-hot columns. `inverse_transform` maps columns
+/// back to labels; `classes_` holds the label order.
+///
+/// Difference from `OneHotEncoder`: it takes a label vector (not a feature
+/// matrix), and for exactly two classes emits a SINGLE column — sklearn's
+/// convention, which keeps binary targets shaped like binary classifiers
+/// expect.
+public class LabelBinarizer extends BaseTransformer {
+    public let classes_: list;
+
+    fn new(pos_label = null) {
+        self._init_tr("LabelBinarizer");
+        self._params = map("pos_label", pos_label);
+        self.classes_ = list();
+    }
+
+    public fn fit(self, y, x = null) {
+        let a = core.to_1d(y, "LabelBinarizer.fit");
+        let vals = list();
+        let i = 0;
+        while i < len(a.data) {
+            vals.push(a.data[i]);
+            i += 1;
+        }
+        let cls = u.unique_floats(vals);
+        let pl = self._params["pos_label"];
+        if pl != null and len(cls) == 2 {
+            // positive label becomes the SECOND entry (the 1 column)
+            let out = list();
+            let i2 = 0;
+            while i2 < len(cls) {
+                if cls[i2] != float(pl) {
+                    out.push(cls[i2]);
+                }
+                i2 += 1;
+            }
+            out.push(float(pl));
+            cls = out;
+        }
+        self.classes_ = cls;
+        self.n_features_in_ = 1;
+        self._fitted = true;
+        return self;
+    }
+
+    public fn transform(self, y) {
+        if not self._fitted {
+            throw "LabelBinarizer.transform: encoder is not fitted";
+        }
+        let a = core.to_1d(y, "LabelBinarizer.transform");
+        let k = len(self.classes_);
+        let n = len(a.data);
+        let idx = u.build_class_index(self.classes_);
+        if k == 2 {
+            let out = list();
+            let i = 0;
+            while i < len(a.data) {
+                let pos = u.class_index_of(idx, a.data[i]);
+                if pos < 0 {
+                    throw "LabelBinarizer.transform: unseen label " + string(a.data[i]);
+                }
+                out.push(float(pos));
+                i += 1;
+            }
+            return u.from_list(out);
+        }
+        let flat = list();
+        let i = 0;
+        while i < n * k {
+            flat.push(0.0);
+            i += 1;
+        }
+        i = 0;
+        while i < n {
+            let pos = u.class_index_of(idx, a.data[i]);
+            if pos < 0 {
+                throw "LabelBinarizer.transform: unseen label " + string(a.data[i]);
+            }
+            flat[i * k + pos] = 1.0;
+            i += 1;
+        }
+        return new NDArray(list(n, k), flat, "float");
+    }
+
+    public fn fit_transform(self, y, x = null) {
+        self.fit(y, x);
+        return self.transform(y);
+    }
+
+    /// Columns (or the single binary column) back to labels.
+    public fn inverse_transform(self, Y) {
+        let a = core.to_2d(Y, "LabelBinarizer.inverse_transform");
+        let k = len(self.classes_);
+        let n = a.shape[0];
+        let out = list();
+        let r = 0;
+        while r < n {
+            if k == 2 {
+                let v = a.data[r * a.shape[1]];
+                if v >= 0.5 {
+                    out.push(self.classes_[1]);
+                } else {
+                    out.push(self.classes_[0]);
+                }
+            } else {
+                let best = 0;
+                let c = 1;
+                while c < k {
+                    if a.data[r * k + c] > a.data[r * k + best] {
+                        best = c;
+                    }
+                    c += 1;
+                }
+                out.push(self.classes_[best]);
+            }
+            r += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new LabelBinarizer());
     }
 }

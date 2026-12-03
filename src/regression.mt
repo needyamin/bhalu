@@ -3613,3 +3613,1052 @@ public class MultiOutputRegressor extends BaseRegressor {
         return self._inherit_params(new MultiOutputRegressor());
     }
 }
+
+// ---------------------------------------------------------------------------
+// phase-2 additions: CV-tuned lasso/elastic-net and isotonic regression
+// ---------------------------------------------------------------------------
+
+/// Default alpha path for the CV-tuned linear models: ten values log-spaced
+/// from `alpha_max * 1e-3` to `alpha_max`, where
+/// `alpha_max = max_j |x_jᵀy| / n` is the smallest alpha that zeroes every
+/// coefficient (the standard lasso path start).
+fn cv_alpha_path(X, y: list, count: int) -> list {
+    let n = X.shape[0];
+    let d = X.shape[1];
+    let best = 0.0;
+    let j = 0;
+    while j < d {
+        let s = 0.0;
+        let i = 0;
+        while i < n {
+            s += X.data[i * d + j] * y[i];
+            i += 1;
+        }
+        let a = abs(s) / float(n);
+        if a > best {
+            best = a;
+        }
+        j += 1;
+    }
+    if best <= 0.0 {
+        best = 1.0;
+    }
+    let lo = best * 1.0e-3;
+    if lo < 1.0e-8 {
+        lo = 1.0e-8;
+    }
+    let out = list();
+    let i = 0;
+    while i < count {
+        // log-spaced lo .. best
+        let t = float(i) / float(count - 1);
+        out.push(lo * pow_scalar_local(best / lo, t));
+        i += 1;
+    }
+    return out;
+}
+
+/// Local exponentiation (utils' version is u.pow_scalar; kept here so the
+/// helper reads standalone).
+fn pow_scalar_local(base: float, e: float) -> float {
+    return u.pow_scalar(base, e);
+}
+
+/// K-fold mean squared error of one coordinate-descent fit. Returns the mean
+/// MSE over held-out rows.
+fn cv_mse_l1(X, y: list, w: list, alpha: float, l1_ratio: float,
+             max_iter: int, tol: float, fit_intercept: bool,
+             folds: list) -> float {
+    let total = 0.0;
+    let cnt = 0;
+    let f = 0;
+    while f < len(folds) {
+        let te = folds[f];
+        let tr = list();
+        let g = 0;
+        while g < len(folds) {
+            if g != f {
+                let q = 0;
+                while q < len(folds[g]) {
+                    tr.push(folds[g][q]);
+                    q += 1;
+                }
+            }
+            g += 1;
+        }
+        let Xtr = u.take_rows(X, tr);
+        let ytr = list();
+        let wtr = list();
+        let q2 = 0;
+        while q2 < len(tr) {
+            ytr.push(y[tr[q2]]);
+            wtr.push(w[tr[q2]]);
+            q2 += 1;
+        }
+        let res = coord_descent_fit(Xtr, ytr, wtr, alpha, l1_ratio,
+                                    max_iter, tol, fit_intercept);
+        let coef = res["coef"];
+        let ic = res["intercept"];
+        let d = X.shape[1];
+        let q3 = 0;
+        while q3 < len(te) {
+            let r = te[q3];
+            let pred = ic;
+            let c = 0;
+            while c < d {
+                pred += coef[c] * X.data[r * d + c];
+                c += 1;
+            }
+            let dv = pred - y[r];
+            total += dv * dv;
+            q3 += 1;
+        }
+        cnt += len(te);
+        f += 1;
+    }
+    return u.safe_div(total, float(cnt));
+}
+
+/// Lasso with alpha selected by k-fold cross-validation.
+///
+/// Each candidate alpha runs `cv` coordinate-descent fits (one per fold); the
+/// winner refits the full sample. `alpha_` holds the choice, `cv_scores_` the
+/// per-alpha mean NEGATIVE MSE (higher is better). Default path: ten values
+/// log-spaced from `alpha_max * 1e-3` to `alpha_max`.
+///
+/// Difference from sklearn, documented in algorithms.md: the path is
+/// re-solved from scratch at each alpha (no warm starts), and there is a
+/// single penalty family — sklearn additionally cross-validates `l1_ratio`
+/// in `ElasticNetCV`.
+public class LassoCV extends BaseRegressor {
+    /// The alpha chosen by cross-validation.
+    public let alpha_: float;
+    /// Mean negated MSE per candidate alpha, in path order.
+    public let cv_scores_: list;
+
+    fn new(alphas = null, fit_intercept: bool = true, max_iter: int = 1000,
+           tol: float = 1.0e-4, cv: int = 5, random_state = null) {
+        self._init_reg("LassoCV");
+        self._params = map(
+            "alphas", alphas,
+            "fit_intercept", fit_intercept,
+            "max_iter", max_iter,
+            "tol", tol,
+            "cv", cv,
+            "random_state", random_state
+        );
+        self.alpha_ = 0.0;
+        self.cv_scores_ = list();
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("LassoCV.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let yv = list_of(d0["y"]);
+        let w = core.weights_or_ones("LassoCV.fit", sample_weight, n);
+        let cv = int(self._params["cv"]);
+        if cv < 2 {
+            throw "LassoCV.fit: cv must be >= 2";
+        }
+        let alphas = self._params["alphas"];
+        if alphas == null {
+            alphas = cv_alpha_path(Xa, yv, 10);
+        }
+        let folds = u.kfold_indices(n, cv, true,
+                                    u.random_state(self._params["random_state"]));
+        let scores = list();
+        let best_a = float(alphas[0]);
+        let best_s = -1.0e18;
+        let a = 0;
+        while a < len(alphas) {
+            let alpha = float(alphas[a]);
+            if alpha <= 0.0 {
+                throw "LassoCV.fit: alphas must be positive, got " + string(alpha);
+            }
+            let mse = cv_mse_l1(Xa, yv, w, alpha, 1.0,
+                                int(self._params["max_iter"]), float(self._params["tol"]),
+                                self._params["fit_intercept"], folds);
+            let s = -mse;
+            scores.push(s);
+            if s > best_s {
+                best_s = s;
+                best_a = alpha;
+            }
+            a += 1;
+        }
+        let res = coord_descent_fit(Xa, yv, w, best_a, 1.0,
+                                    int(self._params["max_iter"]), float(self._params["tol"]),
+                                    self._params["fit_intercept"]);
+        self.coef_ = res["coef"];
+        self.intercept_ = res["intercept"];
+        self.n_iter_ = res["n_iter"];
+        self.converged_ = res["converged"];
+        self.alpha_ = best_a;
+        self.cv_scores_ = scores;
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("LassoCV.predict", X);
+        core.check_n_features("LassoCV.predict", self, Xa);
+        return linear_predict(Xa, self.coef_, self.intercept_, false);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new LassoCV());
+    }
+}
+
+/// Elastic net with alpha selected by k-fold cross-validation at a fixed
+/// `l1_ratio` (sklearn's `ElasticNetCV` searches ratios too — the difference
+/// is documented in algorithms.md).
+public class ElasticNetCV extends BaseRegressor {
+    /// The alpha chosen by cross-validation.
+    public let alpha_: float;
+    /// Mean negated MSE per candidate alpha, in path order.
+    public let cv_scores_: list;
+
+    fn new(alphas = null, l1_ratio: float = 0.5, fit_intercept: bool = true,
+           max_iter: int = 1000, tol: float = 1.0e-4, cv: int = 5,
+           random_state = null) {
+        self._init_reg("ElasticNetCV");
+        self._params = map(
+            "alphas", alphas,
+            "l1_ratio", l1_ratio,
+            "fit_intercept", fit_intercept,
+            "max_iter", max_iter,
+            "tol", tol,
+            "cv", cv,
+            "random_state", random_state
+        );
+        self.alpha_ = 0.0;
+        self.cv_scores_ = list();
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("ElasticNetCV.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let yv = list_of(d0["y"]);
+        let w = core.weights_or_ones("ElasticNetCV.fit", sample_weight, n);
+        let cv = int(self._params["cv"]);
+        if cv < 2 {
+            throw "ElasticNetCV.fit: cv must be >= 2";
+        }
+        let ratio = float(self._params["l1_ratio"]);
+        if ratio < 0.0 or ratio > 1.0 {
+            throw "ElasticNetCV.fit: l1_ratio must be in [0, 1]";
+        }
+        let alphas = self._params["alphas"];
+        if alphas == null {
+            alphas = cv_alpha_path(Xa, yv, 10);
+        }
+        let folds = u.kfold_indices(n, cv, true,
+                                    u.random_state(self._params["random_state"]));
+        let scores = list();
+        let best_a = float(alphas[0]);
+        let best_s = -1.0e18;
+        let a = 0;
+        while a < len(alphas) {
+            let alpha = float(alphas[a]);
+            if alpha <= 0.0 {
+                throw "ElasticNetCV.fit: alphas must be positive, got " + string(alpha);
+            }
+            let mse = cv_mse_l1(Xa, yv, w, alpha, ratio,
+                                int(self._params["max_iter"]), float(self._params["tol"]),
+                                self._params["fit_intercept"], folds);
+            let s = -mse;
+            scores.push(s);
+            if s > best_s {
+                best_s = s;
+                best_a = alpha;
+            }
+            a += 1;
+        }
+        let res = coord_descent_fit(Xa, yv, w, best_a, ratio,
+                                    int(self._params["max_iter"]), float(self._params["tol"]),
+                                    self._params["fit_intercept"]);
+        self.coef_ = res["coef"];
+        self.intercept_ = res["intercept"];
+        self.n_iter_ = res["n_iter"];
+        self.converged_ = res["converged"];
+        self.alpha_ = best_a;
+        self.cv_scores_ = scores;
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("ElasticNetCV.predict", X);
+        core.check_n_features("ElasticNetCV.predict", self, Xa);
+        return linear_predict(Xa, self.coef_, self.intercept_, false);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new ElasticNetCV());
+    }
+}
+
+/// Isotonic (monotone) regression by pool-adjacent-violators.
+///
+/// Fits a non-decreasing (or non-increasing) step function to `(X, y)` by
+/// merging adjacent blocks whose means violate the constraint, then
+/// interpolating linearly between block means at predict time. **Exact** for
+/// the L2 isotonic problem — PAVA computes the unique minimiser, no
+/// approximation. Weights are supported (`sample_weight`).
+///
+/// `out_of_bounds` controls behaviour outside the fitted X range: `"clip"`
+/// (default, sklearn's default) repeats the end values; `"nan"` returns NaN.
+/// `y_min` / `y_max` clamp the fitted values, which is what calibration wants
+/// (probabilities in [0, 1]).
+public class IsotonicRegression extends BaseRegressor {
+    /// Block thresholds (means of the X values inside each block), increasing.
+    public let X_thresholds_: list;
+    /// Fitted block values (monotone by construction).
+    public let y_thresholds_: list;
+
+    fn new(increasing: bool = true, out_of_bounds: string = "clip",
+           y_min = null, y_max = null) {
+        self._init_reg("IsotonicRegression");
+        self._params = map(
+            "increasing", increasing,
+            "out_of_bounds", out_of_bounds,
+            "y_min", y_min,
+            "y_max", y_max
+        );
+        self.X_thresholds_ = list();
+        self.y_thresholds_ = list();
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("IsotonicRegression.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        if Xa.shape[1] != 1 {
+            throw "IsotonicRegression.fit: X must be 1-D (a single feature)";
+        }
+        let ya = d0["y"];
+        let w = core.weights_or_ones("IsotonicRegression.fit", sample_weight, n);
+        // sort by x
+        let xs = list();
+        let i = 0;
+        while i < n {
+            xs.push(Xa.data[i]);
+            i += 1;
+        }
+        let order = u.argsort_floats(xs, false);
+        // blocks: weight, weighted y mean, weighted x mean
+        let bw = list();
+        let by = list();
+        let bx = list();
+        let sign = 1.0;
+        if not self._params["increasing"] {
+            sign = -1.0;
+        }
+        i = 0;
+        while i < len(order) {
+            let r = order[i];
+            let wi = w[r];
+            if wi <= 0.0 {
+                i += 1;
+                continue;
+            }
+            let yi = sign * ya.data[r];
+            let xi = Xa.data[r];
+            // append a block
+            bw.push(wi);
+            by.push(yi);
+            bx.push(xi);
+            // merge while the last two violate monotonicity
+            while len(by) >= 2 {
+                let k = len(by) - 1;
+                if by[k] >= by[k - 1] {
+                    break;
+                }
+                let wsum = bw[k] + bw[k - 1];
+                let ymean = (bw[k] * by[k] + bw[k - 1] * by[k - 1]) / wsum;
+                let xmean = (bw[k] * bx[k] + bw[k - 1] * bx[k - 1]) / wsum;
+                bw[k - 1] = wsum;
+                by[k - 1] = ymean;
+                bx[k - 1] = xmean;
+                bw.pop();
+                by.pop();
+                bx.pop();
+            }
+            i += 1;
+        }
+        // collapse duplicate thresholds (keep the last value at a repeated x)
+        let tx = list();
+        let ty = list();
+        i = 0;
+        while i < len(bx) {
+            let v = sign * by[i];
+            if len(tx) > 0 and abs(tx[len(tx) - 1] - bx[i]) < 1.0e-12 {
+                ty[len(ty) - 1] = v;
+            } else {
+                tx.push(bx[i]);
+                ty.push(v);
+            }
+            i += 1;
+        }
+        // clamp
+        let ymin = self._params["y_min"];
+        let ymax = self._params["y_max"];
+        i = 0;
+        while i < len(ty) {
+            if ymin != null and ty[i] < ymin {
+                ty[i] = ymin;
+            }
+            if ymax != null and ty[i] > ymax {
+                ty[i] = ymax;
+            }
+            i += 1;
+        }
+        self.X_thresholds_ = tx;
+        self.y_thresholds_ = ty;
+        self.n_features_in_ = 1;
+        self._fitted = true;
+        return self;
+    }
+
+    /// Linear interpolation between block means, clipped outside the range.
+    public fn predict(self, X) {
+        let Xa = core.check_X("IsotonicRegression.predict", X);
+        core.check_n_features("IsotonicRegression.predict", self, Xa);
+        let tx = self.X_thresholds_;
+        let ty = self.y_thresholds_;
+        let k = len(tx);
+        if k == 0 {
+            throw "IsotonicRegression.predict: model is not fitted";
+        }
+        let n = Xa.shape[0];
+        let out = list();
+        let nan_mode = self._params["out_of_bounds"] == "nan";
+        let i = 0;
+        while i < n {
+            let v = Xa.data[i];
+            if v <= tx[0] {
+                if nan_mode and v < tx[0] {
+                    out.push(nan());
+                } else {
+                    out.push(ty[0]);
+                }
+            } else {
+                if v >= tx[k - 1] {
+                    if nan_mode and v > tx[k - 1] {
+                        out.push(nan());
+                    } else {
+                        out.push(ty[k - 1]);
+                    }
+                } else {
+                    // binary search for the bracketing interval
+                    let lo = 0;
+                    let hi = k - 1;
+                    while hi - lo > 1 {
+                        let mid = (lo + hi) / 2;
+                        if tx[mid] <= v {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    let span = tx[hi] - tx[lo];
+                    if span <= 0.0 {
+                        out.push(ty[lo]);
+                    } else {
+                        let t = (v - tx[lo]) / span;
+                        out.push(ty[lo] + t * (ty[hi] - ty[lo]));
+                    }
+                }
+            }
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new IsotonicRegression());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// phase-2 additions: GLMs on the log link (Poisson / Gamma / Tweedie)
+// ---------------------------------------------------------------------------
+
+/// Tweedie deviance for power p, vectorised over the data.
+fn tweedie_deviance(y: list, mu: list, p: float) -> float {
+    let s = 0.0;
+    let i = 0;
+    while i < len(y) {
+        let yi = y[i];
+        let mi = mu[i];
+        if mi <= 0.0 {
+            throw "glm: predicted mean must be strictly positive";
+        }
+        if p == 1.0 {
+            // Poisson
+            let term = 0.0;
+            if yi > 0.0 {
+                term = yi * ln(yi / mi);
+            }
+            s += 2.0 * (term - (yi - mi));
+        } else {
+            if p == 2.0 {
+                // Gamma
+                if yi <= 0.0 {
+                    throw "glm: Gamma responses must be strictly positive";
+                }
+                s += 2.0 * (-ln(yi / mi) + (yi - mi) / mi);
+            } else {
+                if yi < 0.0 {
+                    throw "glm: responses must be non-negative";
+                }
+                // general 1 < p < 2 (or p outside [1,2] — the formula holds)
+                let t1 = 0.0;
+                if yi > 0.0 {
+                    t1 = pow_scalar_local(yi, 2.0 - p) / ((1.0 - p) * (2.0 - p));
+                }
+                let t2 = 0.0;
+                if yi > 0.0 {
+                    t2 = yi * pow_scalar_local(mi, 1.0 - p) / (1.0 - p);
+                }
+                let t3 = pow_scalar_local(mi, 2.0 - p) / (2.0 - p);
+                s += 2.0 * (t1 - t2 + t3);
+            }
+        }
+        i += 1;
+    }
+    return s;
+}
+
+/// IRLS for a GLM with log link and Tweedie variance power `p`:
+///   Poisson = 1, Gamma = 2, 1 < p < 2 = compound Poisson-Gamma.
+///
+/// Each iteration solves a weighted ridge normal equation on the working
+/// response `z = η + (y − μ)/μ^(p−1)` with weights `w·μ^(2−p)`; the L2
+/// penalty `alpha` applies to the slopes only, never the intercept.
+/// Convergence is measured on the deviance (relative change <= tol).
+///
+/// Returns map("coef", "intercept", "n_iter", "converged", "deviance").
+public fn glm_irls_fit(X, y: list, w: list, alpha: float, power: float,
+                       max_iter: int, tol: float, fit_intercept: bool) -> map {
+    let n = X.shape[0];
+    let d = X.shape[1];
+    if alpha < 0.0 {
+        throw "glm: alpha must be non-negative";
+    }
+    // design: ones column first when fitting an intercept
+    let dp = d;
+    if fit_intercept {
+        dp = d + 1;
+    }
+    // start from a constant prediction: log of the weighted mean
+    let sw = 0.0;
+    let sy = 0.0;
+    let i = 0;
+    while i < n {
+        sw += w[i];
+        sy += w[i] * y[i];
+        i += 1;
+    }
+    let ybar = u.safe_div(sy, sw);
+    if ybar <= 0.0 {
+        ybar = 1.0e-6;
+    }
+    let b = list();
+    i = 0;
+    while i < dp {
+        b.push(0.0);
+        i += 1;
+    }
+    if fit_intercept {
+        b[0] = ln(ybar);
+    }
+    let prev_dev = -1.0;
+    let dev = 0.0;
+    let converged = false;
+    let iter = 0;
+    while iter < max_iter {
+        // eta, mu
+        let eta = list();
+        let mu = list();
+        i = 0;
+        while i < n {
+            let e = 0.0;
+            if fit_intercept {
+                e = b[0];
+            }
+            let c = 0;
+            while c < d {
+                e += b[c + dp - d] * X.data[i * d + c];
+                c += 1;
+            }
+            // clamp the linear predictor: exp overflows past ~709
+            if e > 30.0 {
+                e = 30.0;
+            }
+            if e < -30.0 {
+                e = -30.0;
+            }
+            eta.push(e);
+            mu.push(exp(e));
+            i += 1;
+        }
+        dev = tweedie_deviance(y, mu, power);
+        if prev_dev >= 0.0 {
+            let denom = prev_dev;
+            if denom < 1.0e-12 {
+                denom = 1.0e-12;
+            }
+            if abs(prev_dev - dev) / denom <= tol {
+                converged = true;
+                break;
+            }
+        }
+        prev_dev = dev;
+        // working response and weights
+        let z = list();
+        let W = list();
+        i = 0;
+        while i < n {
+            let m = mu[i];
+            let v = pow_scalar_local(m, 2.0 - power);
+            let zz = eta[i] + (y[i] - m) / pow_scalar_local(m, power - 1.0);
+            z.push(zz);
+            W.push(w[i] * v);
+            i += 1;
+        }
+        // weighted normal equations  (Xwᵀ W Xw + alpha I) b = Xwᵀ W z
+        let A = list();
+        let rhs = list();
+        i = 0;
+        while i < dp * dp {
+            A.push(0.0);
+            i += 1;
+        }
+        i = 0;
+        while i < dp {
+            rhs.push(0.0);
+            i += 1;
+        }
+        let r = 0;
+        while r < n {
+            let wr = W[r];
+            if wr > 0.0 {
+                let zr = z[r];
+                let c = 0;
+                while c < dp {
+                    let xc = 0.0;
+                    if fit_intercept {
+                        if c == 0 {
+                            xc = 1.0;
+                        } else {
+                            xc = X.data[r * d + c - 1];
+                        }
+                    } else {
+                        xc = X.data[r * d + c];
+                    }
+                    rhs[c] += wr * xc * zr;
+                    let c2 = 0;
+                    while c2 < dp {
+                        let xc2 = 0.0;
+                        if fit_intercept {
+                            if c2 == 0 {
+                                xc2 = 1.0;
+                            } else {
+                                xc2 = X.data[r * d + c2 - 1];
+                            }
+                        } else {
+                            xc2 = X.data[r * d + c2];
+                        }
+                        A[c * dp + c2] += wr * xc * xc2;
+                        c2 += 1;
+                    }
+                    c += 1;
+                }
+            }
+            r += 1;
+        }
+        // ridge on slopes only
+        let t = 0;
+        while t < dp {
+            if fit_intercept and t == 0 {
+                A[t * dp + t] += 1.0e-9;
+            } else {
+                A[t * dp + t] += alpha;
+            }
+            t += 1;
+        }
+        let sol = null;
+        try {
+            sol = ll.solve(matrix_from(A, dp, dp), u.from_list(rhs));
+        } catch (_e) {
+            // numerically singular: nudge the diagonal and retry once
+            let t2 = 0;
+            while t2 < dp {
+                A[t2 * dp + t2] += 1.0e-6;
+                t2 += 1;
+            }
+            sol = ll.solve(matrix_from(A, dp, dp), u.from_list(rhs));
+        }
+        // step-halving line search on the deviance: IRLS for the log link
+        // overshoots when a step sends mu far from y, so accept a step only
+        // when it does not increase the deviance.
+        let old_b = list();
+        i = 0;
+        while i < dp {
+            old_b.push(b[i]);
+            i += 1;
+        }
+        let step = 1.0;
+        let accepted = false;
+        let halvings = 0;
+        while halvings < 25 and not accepted {
+            let cand = list();
+            i = 0;
+            while i < dp {
+                cand.push(old_b[i] + step * (sol.data[i] - old_b[i]));
+                i += 1;
+            }
+            // deviance at the candidate
+            let cmu = list();
+            i = 0;
+            while i < n {
+                let e = 0.0;
+                if fit_intercept {
+                    e = cand[0];
+                }
+                let c = 0;
+                while c < d {
+                    e += cand[c + dp - d] * X.data[i * d + c];
+                    c += 1;
+                }
+                if e > 30.0 {
+                    e = 30.0;
+                }
+                if e < -30.0 {
+                    e = -30.0;
+                }
+                cmu.push(exp(e));
+                i += 1;
+            }
+            let cdev = tweedie_deviance(y, cmu, power);
+            if cdev <= dev or step < 1.0e-6 {
+                i = 0;
+                while i < dp {
+                    b[i] = cand[i];
+                    i += 1;
+                }
+                accepted = true;
+            } else {
+                step = step * 0.5;
+                halvings += 1;
+            }
+        }
+        if not accepted {
+            // no improving step exists: we are at the optimum within precision
+            converged = true;
+            break;
+        }
+        iter += 1;
+    }
+    // final deviance at the returned coefficients
+    let eta2 = list();
+    let mu2 = list();
+    i = 0;
+    while i < n {
+        let e = 0.0;
+        if fit_intercept {
+            e = b[0];
+        }
+        let c = 0;
+        while c < d {
+            e += b[c + dp - d] * X.data[i * d + c];
+            c += 1;
+        }
+        if e > 30.0 {
+            e = 30.0;
+        }
+        if e < -30.0 {
+            e = -30.0;
+        }
+        eta2.push(e);
+        mu2.push(exp(e));
+        i += 1;
+    }
+    dev = tweedie_deviance(y, mu2, power);
+    let coefs = list();
+    let ic = 0.0;
+    i = 0;
+    while i < d {
+        if fit_intercept {
+            coefs.push(b[i + 1]);
+        } else {
+            coefs.push(b[i]);
+        }
+        i += 1;
+    }
+    if fit_intercept {
+        ic = b[0];
+    }
+    return map(
+        "coef", coefs,
+        "intercept", ic,
+        "n_iter", iter + 1,
+        "converged", converged,
+        "deviance", dev,
+        "null_deviance", null_deviance(y, w, power)
+    );
+}
+
+/// Deviance of the intercept-only model (the null model) for D² scoring.
+fn null_deviance(y: list, w: list, power: float) -> float {
+    let sw = 0.0;
+    let sy = 0.0;
+    let i = 0;
+    while i < len(y) {
+        sw += w[i];
+        sy += w[i] * y[i];
+        i += 1;
+    }
+    let mean = u.safe_div(sy, sw);
+    if mean <= 0.0 {
+        mean = 1.0e-6;
+    }
+    let mu = list();
+    i = 0;
+    while i < len(y) {
+        mu.push(mean);
+        i += 1;
+    }
+    return tweedie_deviance(y, mu, power);
+}
+
+/// Shared body for the three GLM classes: fit + deviance-R² score + predict.
+fn glm_predict_row(X, coef: list, intercept: float, r: int, d: int) -> float {
+    let e = intercept;
+    let c = 0;
+    while c < d {
+        e += coef[c] * X.data[r * d + c];
+        c += 1;
+    }
+    if e > 30.0 {
+        e = 30.0;
+    }
+    if e < -30.0 {
+        e = -30.0;
+    }
+    return exp(e);
+}
+
+/// Poisson regression on the log link, fitted by IRLS (full MLE for this
+/// family — the deviance is the Poisson deviance, no approximation).
+///
+/// `score` returns **D²** (1 − deviance(model)/deviance(null)), matching
+/// sklearn's `PoissonRegressor.score`; other regressors in this package score
+/// by R². Responses must be non-negative.
+public class PoissonRegressor extends BaseRegressor {
+    fn new(alpha: float = 1.0, max_iter: int = 100, tol: float = 1.0e-4,
+           fit_intercept: bool = true) {
+        self._init_reg("PoissonRegressor");
+        self._params = map("alpha", alpha, "max_iter", max_iter,
+                           "tol", tol, "fit_intercept", fit_intercept);
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("PoissonRegressor.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let ya = d0["y"];
+        let i = 0;
+        while i < n {
+            if ya.data[i] < 0.0 {
+                throw "PoissonRegressor.fit: responses must be non-negative";
+            }
+            i += 1;
+        }
+        let w = core.weights_or_ones("PoissonRegressor.fit", sample_weight, n);
+        let res = glm_irls_fit(Xa, list_of(ya), w,
+                               float(self._params["alpha"]), 1.0,
+                               int(self._params["max_iter"]), float(self._params["tol"]),
+                               self._params["fit_intercept"]);
+        self.coef_ = res["coef"];
+        self.intercept_ = res["intercept"];
+        self.n_iter_ = res["n_iter"];
+        self.converged_ = res["converged"];
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("PoissonRegressor.predict", X);
+        core.check_n_features("PoissonRegressor.predict", self, Xa);
+        let d = Xa.shape[1];
+        let out = list();
+        let i = 0;
+        while i < Xa.shape[0] {
+            out.push(glm_predict_row(Xa, self.coef_, self.intercept_, i, d));
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn score(self, X, y) -> float {
+        return glm_score(self, X, y, 1.0);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new PoissonRegressor());
+    }
+}
+
+/// Gamma regression on the log link (IRLS, full MLE). Responses strictly
+/// positive. `score` returns D².
+public class GammaRegressor extends BaseRegressor {
+    fn new(alpha: float = 1.0, max_iter: int = 100, tol: float = 1.0e-4,
+           fit_intercept: bool = true) {
+        self._init_reg("GammaRegressor");
+        self._params = map("alpha", alpha, "max_iter", max_iter,
+                           "tol", tol, "fit_intercept", fit_intercept);
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("GammaRegressor.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let ya = d0["y"];
+        let i = 0;
+        while i < n {
+            if ya.data[i] <= 0.0 {
+                throw "GammaRegressor.fit: responses must be strictly positive";
+            }
+            i += 1;
+        }
+        let w = core.weights_or_ones("GammaRegressor.fit", sample_weight, n);
+        let res = glm_irls_fit(Xa, list_of(ya), w,
+                               float(self._params["alpha"]), 2.0,
+                               int(self._params["max_iter"]), float(self._params["tol"]),
+                               self._params["fit_intercept"]);
+        self.coef_ = res["coef"];
+        self.intercept_ = res["intercept"];
+        self.n_iter_ = res["n_iter"];
+        self.converged_ = res["converged"];
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("GammaRegressor.predict", X);
+        core.check_n_features("GammaRegressor.predict", self, Xa);
+        let d = Xa.shape[1];
+        let out = list();
+        let i = 0;
+        while i < Xa.shape[0] {
+            out.push(glm_predict_row(Xa, self.coef_, self.intercept_, i, d));
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn score(self, X, y) -> float {
+        return glm_score(self, X, y, 2.0);
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new GammaRegressor());
+    }
+}
+
+/// Tweedie regression for 1 < power < 2 (compound Poisson-Gamma): a point
+/// mass at zero plus a positive continuous part — the honest model for
+/// insurance-style totals. IRLS with the Tweedie deviance; the unit-deviance
+/// weights are exact for this variance function, so this is full MLE too.
+public class TweedieRegressor extends BaseRegressor {
+    fn new(power: float = 1.5, alpha: float = 1.0, max_iter: int = 100,
+           tol: float = 1.0e-4, fit_intercept: bool = true) {
+        self._init_reg("TweedieRegressor");
+        self._params = map("power", power, "alpha", alpha, "max_iter", max_iter,
+                           "tol", tol, "fit_intercept", fit_intercept);
+    }
+
+    public fn fit(self, X, y = null, sample_weight = null) {
+        let d0 = core.check_Xy("TweedieRegressor.fit", X, y);
+        let Xa = d0["X"];
+        let n = Xa.shape[0];
+        let ya = d0["y"];
+        let power = float(self._params["power"]);
+        if power <= 0.0 or power >= 2.0 {
+            throw "TweedieRegressor.fit: power must be in (0, 2)";
+        }
+        let i = 0;
+        while i < n {
+            if ya.data[i] < 0.0 {
+                throw "TweedieRegressor.fit: responses must be non-negative";
+            }
+            i += 1;
+        }
+        let w = core.weights_or_ones("TweedieRegressor.fit", sample_weight, n);
+        let res = glm_irls_fit(Xa, list_of(ya), w,
+                               float(self._params["alpha"]), power,
+                               int(self._params["max_iter"]), float(self._params["tol"]),
+                               self._params["fit_intercept"]);
+        self.coef_ = res["coef"];
+        self.intercept_ = res["intercept"];
+        self.n_iter_ = res["n_iter"];
+        self.converged_ = res["converged"];
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        let Xa = core.check_X("TweedieRegressor.predict", X);
+        core.check_n_features("TweedieRegressor.predict", self, Xa);
+        let d = Xa.shape[1];
+        let out = list();
+        let i = 0;
+        while i < Xa.shape[0] {
+            out.push(glm_predict_row(Xa, self.coef_, self.intercept_, i, d));
+            i += 1;
+        }
+        return u.from_list(out);
+    }
+
+    public fn score(self, X, y) -> float {
+        return glm_score(self, X, y, float(self._params["power"]));
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new TweedieRegressor());
+    }
+}
+
+/// D² = 1 − deviance(model)/deviance(null) for a fitted GLM.
+fn glm_score(est, X, y, power: float) -> float {
+    let Xa = core.check_X("glm.score", X);
+    let ya = core.to_1d(y, "glm.score");
+    let n = Xa.shape[0];
+    let pred = est.predict(Xa);
+    let mu = list();
+    let yv = list();
+    let w = list();
+    let i = 0;
+    while i < n {
+        mu.push(pred.data[i]);
+        yv.push(ya.data[i]);
+        w.push(1.0);
+        i += 1;
+    }
+    let dev = tweedie_deviance(yv, mu, power);
+    let nul = null_deviance(yv, w, power);
+    if nul <= 0.0 {
+        return 0.0;
+    }
+    return 1.0 - dev / nul;
+}

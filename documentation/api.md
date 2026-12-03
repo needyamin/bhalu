@@ -3,8 +3,8 @@
 Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
-- 160 classes (estimators, transformers, splitters, search objects, bases)
-- 390 module-level functions, 336 of them re-exported by `ml/lib`
+- 171 classes (estimators, transformers, splitters, search objects, bases)
+- 391 module-level functions, 337 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -27,14 +27,15 @@ checker can resolve the name in return annotations.
 
 - [Utilities](#utilities) — random state, array helpers, distances, kernels, sampling, CV indices (2 classes, 73 functions)
 - [Core](#core) — validation and the estimator hierarchy (6 classes, 24 functions)
-- [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (22 classes, 4 functions)
-- [Regression](#regression) — continuous-target estimators (22 classes, 5 functions)
+- [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (23 classes, 4 functions)
+- [Regression](#regression) — continuous-target estimators (28 classes, 6 functions)
 - [Classification](#classification) — discrete-target estimators (26 classes, 4 functions)
 - [Clustering](#clustering) — unsupervised partitioning (15 classes, 24 functions)
+- [Neighbors](#neighbors) — nearest-neighbour queries and radius estimators (3 classes, 0 functions)
 - [Ensemble](#ensemble) — voting, bagging, stacking, boosting (10 classes, 11 functions)
 - [Decomposition](#decomposition) — linear and manifold dimensionality reduction (10 classes, 9 functions)
 - [Feature engineering](#feature-engineering) — scoring, selection, importance (11 classes, 15 functions)
-- [Model selection](#model-selection) — splitters, cross-validation, search (13 classes, 33 functions)
+- [Model selection](#model-selection) — splitters, cross-validation, search (14 classes, 33 functions)
 - [Metrics](#metrics) — classification, regression and clustering scores (0 classes, 78 functions)
 - [Anomaly detection](#anomaly-detection) — outlier and novelty detectors (9 classes, 15 functions)
 - [Pipelines](#pipelines) — composition, caching, column routing (5 classes, 15 functions)
@@ -731,9 +732,9 @@ Add `b` (times `scale`) into `a` in place; returns a.
 | `QuantileTransformer` | `BaseTransformer` | `n_quantiles=1000, output_distribution="uniform", subsample=100000, random_state=null` |
 | `PowerTransformer` | `BaseTransformer` | `method="yeo-johnson", standardize=true` |
 | `LabelEncoder` | `BaseTransformer` | `—` |
-| `OneHotEncoder` | `BaseTransformer` | `drop_first=false, handle_unknown="error"` |
+| `OneHotEncoder` | `BaseTransformer` | `drop_first=false, handle_unknown="error", min_frequency=null, max_categories=null` |
 | `OrdinalEncoder` | `BaseTransformer` | `handle_unknown="error", unknown_value=-1.0` |
-| `TargetEncoder` | `BaseTransformer` | `smoothing=1.0` |
+| `TargetEncoder` | `BaseTransformer` | `smoothing=1.0, cv=0, random_state=null` |
 | `BinaryEncoder` | `BaseTransformer` | `—` |
 | `FrequencyEncoder` | `BaseTransformer` | `—` |
 | `SimpleImputer` | `BaseTransformer` | `strategy="mean", fill_value=null, add_indicator=false` |
@@ -745,6 +746,7 @@ Add `b` (times `scale`) into `a` in place; returns a.
 | `KBinsDiscretizer` | `BaseTransformer` | `n_bins=5, encode="ordinal", strategy="uniform"` |
 | `FunctionTransformer` | `BaseTransformer` | `func=null, inverse_func=null, validate=true` |
 | `OutlierClipper` | `BaseTransformer` | `lower=0.05, upper=0.05` |
+| `LabelBinarizer` | `BaseTransformer` | `pos_label=null` |
 
 #### `StandardScaler`
 
@@ -849,7 +851,8 @@ Extends `BaseTransformer`.
 One-hot encode integer-valued columns.
 
 ```spid3r
-OneHotEncoder(drop_first: bool = false, handle_unknown: string = "error")
+OneHotEncoder(drop_first: bool = false, handle_unknown: string = "error",
+           min_frequency = null, max_categories = null)
 ```
 
 Methods beyond the estimator protocol:
@@ -874,10 +877,8 @@ Methods beyond the estimator protocol:
 
 Extends `BaseTransformer`.
 
-Replace each category with the (smoothed) mean of the target for that category. Works for regression targets and for 0/1 encoded classes. NOTE: the encoding is learned from the full training set, so it leaks target information into the training rows. Use it inside a `model_selection.cross_val_score` run (where it is re-fitted per fold) and never on the held-out test set.
-
 ```spid3r
-TargetEncoder(smoothing: float = 1.0)
+TargetEncoder(smoothing: float = 1.0, cv: int = 0, random_state = null)
 ```
 
 #### `BinaryEncoder`
@@ -990,6 +991,20 @@ Winsorise features: clip each column to its `[lower, 1-upper]` quantiles.
 OutlierClipper(lower: float = 0.05, upper: float = 0.05)
 ```
 
+#### `LabelBinarizer`
+
+Extends `BaseTransformer`.
+
+Binarise labels: binary problems get one column (1 for the positive class), multiclass gets one-hot columns. `inverse_transform` maps columns back to labels; `classes_` holds the label order. Difference from `OneHotEncoder`: it takes a label vector (not a feature matrix), and for exactly two classes emits a SINGLE column — sklearn's convention, which keeps binary targets shaped like binary classifiers expect.
+
+```spid3r
+LabelBinarizer(pos_label = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `inverse_transform(Y)`
+
 ### Functions
 
 ```spid3r
@@ -1046,6 +1061,12 @@ Ridge regression with an unpenalised intercept, solved on the normal equations w
 | `GaussianProcessRegressor` | `BaseRegressor` | `kernel="rbf", length_scale=1.0, alpha=1.0e-10, normalize_y=false, optimizer=true` |
 | `RidgeCV` | `BaseRegressor` | `alphas=null, fit_intercept=true, cv=5, random_state=null` |
 | `MultiOutputRegressor` | `BaseRegressor` | `estimator=null` |
+| `LassoCV` | `BaseRegressor` | `alphas=null, fit_intercept=true, max_iter=1000, tol=1.0e-4, cv=5, random_state=null` |
+| `ElasticNetCV` | `BaseRegressor` | `alphas=null, l1_ratio=0.5, fit_intercept=true, max_iter=1000, tol=1.0e-4, cv=5, random_state=null` |
+| `IsotonicRegression` | `BaseRegressor` | `increasing=true, out_of_bounds="clip", y_min=null, y_max=null` |
+| `PoissonRegressor` | `BaseRegressor` | `alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
+| `GammaRegressor` | `BaseRegressor` | `alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
+| `TweedieRegressor` | `BaseRegressor` | `power=1.5, alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true` |
 
 #### `LinearRegression`
 
@@ -1297,6 +1318,73 @@ Runs one regressor per target column of a (n, k) response matrix. The mirror of 
 MultiOutputRegressor(estimator = null)
 ```
 
+#### `LassoCV`
+
+Extends `BaseRegressor`.
+
+Lasso with alpha selected by k-fold cross-validation. Each candidate alpha runs `cv` coordinate-descent fits (one per fold); the winner refits the full sample. `alpha_` holds the choice, `cv_scores_` the per-alpha mean NEGATIVE MSE (higher is better). Default path: ten values log-spaced from `alpha_max * 1e-3` to `alpha_max`. Difference from sklearn, documented in algorithms.md: the path is re-solved from scratch at each alpha (no warm starts), and there is a single penalty family — sklearn additionally cross-validates `l1_ratio` in `ElasticNetCV`.
+
+```spid3r
+LassoCV(alphas = null, fit_intercept: bool = true, max_iter: int = 1000,
+           tol: float = 1.0e-4, cv: int = 5, random_state = null)
+```
+
+#### `ElasticNetCV`
+
+Extends `BaseRegressor`.
+
+Elastic net with alpha selected by k-fold cross-validation at a fixed `l1_ratio` (sklearn's `ElasticNetCV` searches ratios too — the difference is documented in algorithms.md).
+
+```spid3r
+ElasticNetCV(alphas = null, l1_ratio: float = 0.5, fit_intercept: bool = true,
+           max_iter: int = 1000, tol: float = 1.0e-4, cv: int = 5,
+           random_state = null)
+```
+
+#### `IsotonicRegression`
+
+Extends `BaseRegressor`.
+
+Isotonic (monotone) regression by pool-adjacent-violators. Fits a non-decreasing (or non-increasing) step function to `(X, y)` by merging adjacent blocks whose means violate the constraint, then interpolating linearly between block means at predict time. **Exact** for the L2 isotonic problem — PAVA computes the unique minimiser, no approximation. Weights are supported (`sample_weight`). `out_of_bounds` controls behaviour outside the fitted X range: `"clip"` (default, sklearn's default) repeats the end values; `"nan"` returns NaN. `y_min` / `y_max` clamp the fitted values, which is what calibration wants (probabilities in [0, 1]).
+
+```spid3r
+IsotonicRegression(increasing: bool = true, out_of_bounds: string = "clip",
+           y_min = null, y_max = null)
+```
+
+#### `PoissonRegressor`
+
+Extends `BaseRegressor`.
+
+Poisson regression on the log link, fitted by IRLS (full MLE for this family — the deviance is the Poisson deviance, no approximation). `score` returns **D²** (1 − deviance(model)/deviance(null)), matching sklearn's `PoissonRegressor.score`; other regressors in this package score by R². Responses must be non-negative.
+
+```spid3r
+PoissonRegressor(alpha: float = 1.0, max_iter: int = 100, tol: float = 1.0e-4,
+           fit_intercept: bool = true)
+```
+
+#### `GammaRegressor`
+
+Extends `BaseRegressor`.
+
+Gamma regression on the log link (IRLS, full MLE). Responses strictly positive. `score` returns D².
+
+```spid3r
+GammaRegressor(alpha: float = 1.0, max_iter: int = 100, tol: float = 1.0e-4,
+           fit_intercept: bool = true)
+```
+
+#### `TweedieRegressor`
+
+Extends `BaseRegressor`.
+
+Tweedie regression for 1 < power < 2 (compound Poisson-Gamma): a point mass at zero plus a positive continuous part — the honest model for insurance-style totals. IRLS with the Tweedie deviance; the unit-deviance weights are exact for this variance function, so this is full MLE too.
+
+```spid3r
+TweedieRegressor(power: float = 1.5, alpha: float = 1.0, max_iter: int = 100,
+           tol: float = 1.0e-4, fit_intercept: bool = true)
+```
+
 ### Functions
 
 ```spid3r
@@ -1330,6 +1418,13 @@ ml.coord_descent_fit(X, y: list, w: list, alpha: float, l1_ratio: float, max_ite
 ```
 
 Coordinate-descent fit shared by Lasso and ElasticNet. Solves  min 1/(2n) ||y - Xb||^2 + alpha*(l1_ratio*|b|_1 + (1-l1_ratio)/2*||b||^2) on centred data, then restores the intercept.
+
+```spid3r
+ml.glm_irls_fit(X, y: list, w: list, alpha: float, power: float,
+                       max_iter: int, tol: float, fit_intercept: bool) -> map
+```
+
+IRLS for a GLM with log link and Tweedie variance power `p`: Poisson = 1, Gamma = 2, 1 < p < 2 = compound Poisson-Gamma. Each iteration solves a weighted ridge normal equation on the working response `z = η + (y − μ)/μ^(p−1)` with weights `w·μ^(2−p)`; the L2 penalty `alpha` applies to the slopes only, never the intercept. Convergence is measured on the deviance (relative change <= tol). Returns map("coef", "intercept", "n_iter", "converged", "deviance").
 
 ## Classification
 
@@ -1644,8 +1739,6 @@ OneVsRestClassifier(estimator = null)
 #### `CalibratedClassifierCV`
 
 Extends `BaseClassifier`.
-
-Calibrate a classifier's probabilities with Platt scaling, fitted on out-of-fold predictions from an internal stratified K-fold split.
 
 ```spid3r
 CalibratedClassifierCV(estimator = null, method: string = "sigmoid", cv: int = 3, random_state = null)
@@ -2042,6 +2135,55 @@ ml.k_sweep(X, k_min: int, k_max: int, random_state = null) -> list
 ```
 
 Elbow / silhouette sweep over a range of cluster counts for KMeans.
+
+## Neighbors
+
+`ml/neighbors` — nearest-neighbour queries and radius estimators.
+
+### Classes
+
+| Class | Base | Constructor |
+|---|---|---|
+| `NearestNeighbors` | `BaseEstimator` | `n_neighbors=5, metric="euclidean"` |
+| `RadiusNeighborsClassifier` | `BaseClassifier` | `radius=1.0, weights="uniform", metric="euclidean", outlier_label=null` |
+| `RadiusNeighborsRegressor` | `BaseRegressor` | `radius=1.0, weights="uniform", metric="euclidean"` |
+
+#### `NearestNeighbors`
+
+Extends `BaseEstimator`.
+
+Unsupervised nearest-neighbour queries. `fit(X)` stores the training matrix; `kneighbors(X = null, k = null)` returns a map with `distances` and `indices`, both `(n_query, k)` NDArrays sorted by distance. Querying without `X` searches the training set and skips each row's self-match, like sklearn.
+
+```spid3r
+NearestNeighbors(n_neighbors: int = 5, metric: string = "euclidean")
+```
+
+Methods beyond the estimator protocol:
+
+- `kneighbors(X=null, n_neighbors=null)`
+- `kneighbors_graph(X=null, n_neighbors=null, mode="connectivity")`
+
+#### `RadiusNeighborsClassifier`
+
+Extends `BaseClassifier`.
+
+Majority vote among the training rows within `radius`. `weights="distance"` weights each vote by 1/d (a zero distance dominates); with no neighbour inside the radius the row gets `outlier_label`, or throws when that is null — sklearn's behaviour. `predict_proba` returns class proportions, one row per query.
+
+```spid3r
+RadiusNeighborsClassifier(radius: float = 1.0, weights: string = "uniform",
+           metric: string = "euclidean", outlier_label = null)
+```
+
+#### `RadiusNeighborsRegressor`
+
+Extends `BaseRegressor`.
+
+Mean target of the training rows within `radius` (`weights="distance"` uses 1/d). Rows with no neighbour throw, as in sklearn.
+
+```spid3r
+RadiusNeighborsRegressor(radius: float = 1.0, weights: string = "uniform",
+           metric: string = "euclidean")
+```
 
 ## Ensemble
 
@@ -2723,6 +2865,7 @@ Ranked feature importances of a fitted estimator. Returns a list of `map("featur
 | `StratifiedGroupKFold` | — | `n_splits=5` |
 | `GridSearchCV` | `BaseEstimator` | `estimator, param_grid, cv=5, scoring=null, refit=true` |
 | `RandomizedSearchCV` | `BaseEstimator` | `estimator, param_distributions, n_iter=10, cv=5, scoring=null, refit=true, random_state=null` |
+| `HalvingRandomSearchCV` | `BaseEstimator` | `estimator, param_distributions, n_candidates=30, cv=3, scoring=null, factor=3, min_resources=0.3, max_resources=1.0, refit=true, random_state=null` |
 | `HalvingGridSearchCV` | `BaseEstimator` | `estimator, param_grid, cv=3, scoring=null, factor=3, min_resources=0.3, max_resources=1.0, refit=true, random_state=null` |
 | `BayesianSearchCV` | `BaseEstimator` | `estimator, search_space, n_iter=20, cv=3, scoring=null, n_random=5, refit=true, random_state=null` |
 
@@ -2869,6 +3012,23 @@ Methods beyond the estimator protocol:
 
 - `family()`
 
+#### `HalvingRandomSearchCV`
+
+Extends `BaseEstimator`.
+
+Successive halving over RANDOMLY SAMPLED candidates: draws `n_candidates` combinations from the parameter distributions, then runs the same halving loop as `HalvingGridSearchCV` (many candidates on a small budget, survivors get a growing budget).
+
+```spid3r
+HalvingRandomSearchCV(estimator, param_distributions: map, n_candidates: int = 30,
+           cv: int = 3, scoring = null, factor: int = 3,
+           min_resources: float = 0.3, max_resources: float = 1.0,
+           refit: bool = true, random_state = null)
+```
+
+Methods beyond the estimator protocol:
+
+- `family()`
+
 #### `HalvingGridSearchCV`
 
 Extends `BaseEstimator`.
@@ -2965,10 +3125,10 @@ ml.stratified_group_rows(y, groups: list) -> list
 Helper for `StratifiedGroupKFold.split`: zip row labels and groups into the row maps it expects.
 
 ```spid3r
-ml.score_estimator(est, X, y, scoring: string) -> float
+ml.score_estimator(est, X, y, scoring) -> float
 ```
 
-Apply a named scorer. All scorers are "higher is better".
+Apply a scorer: a metric name, or a function value `fn(y_true, y_pred)`. All named scorers are "higher is better"; a callable is taken at face value (return a negated error yourself if you want "higher is better"). A callable cannot be persisted — save_model refuses it, like any closure.
 
 ```spid3r
 ml.proba_column(P, c: int)

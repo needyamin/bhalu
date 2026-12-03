@@ -7,6 +7,35 @@ Several items the brief suspected missing **do exist**; they are marked ✅ so n
 
 ---
 
+## Implementation status (updated 2026-12-03, later)
+
+**Phase 1 — shipped** (commit `93360eb`): `RidgeCV`, `MultiOutputRegressor`,
+`calibration_curve`, `cross_val_predict(method=, groups=)`,
+`permutation_test_score`, `TimeSeriesSplit` / `GroupShuffleSplit` /
+`StratifiedGroupKFold` splitter classes, `refit_time_` + `best_index_` on all
+four searchers, `hamming_loss` / `jaccard_score` / `hinge_loss` /
+`mean_gamma_deviance`, `cosine_similarity` / `paired_distances`,
+`MiniBatchKMeans.partial_fit`. Verified by `tests/test_phase1.mt`; 19/19
+suites green at that commit.
+
+**Phase 2 — shipped** (this commit): `LassoCV`, `ElasticNetCV`,
+`IsotonicRegression` (PAVA), `PoissonRegressor` / `GammaRegressor` /
+`TweedieRegressor` (IRLS + deviance line search), the new `src/neighbors.mt`
+module (`NearestNeighbors`, `RadiusNeighborsClassifier`,
+`RadiusNeighborsRegressor`), `HalvingRandomSearchCV`, scoring callables
+(`scoring=fn`), `TargetEncoder` internal CV, `OneHotEncoder`
+`min_frequency` / `max_categories` (infrequent grouping), `LabelBinarizer`,
+`LabelEncoder` unseen-label policy, and `CalibratedClassifierCV(method="isotonic")`
+— which was previously accepted and silently ignored. Verified by
+`tests/test_phase2.mt`; 20/20 suites green, selftest 33/0, installable.
+
+**Phase 3 — not started** (by design): `feature_names_in_` tracking is the
+gate for string selectors; tree monotone constraints touch the shared CART
+arena; AOT vector kernels are toolchain work (the native backend still panics
+on this package). `LatentDirichletAllocation` remains optional/unstarted.
+
+---
+
 ## Part 1 — Gap Analysis by sklearn area
 
 ### 1.1 `model_selection` (`src/model_selection.mt`, 1,642 lines)

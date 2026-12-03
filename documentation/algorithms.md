@@ -53,6 +53,12 @@ deliberate trade-off; anything marked **exact** is solved to convergence.
 | `Ridge` | `(XᵀX + αI)⁻¹Xᵀy` | **exact**; `alpha` can be 0, which degenerates to OLS |
 | `RidgeCV` | k-fold CV over the `alphas` grid (default 10 log-spaced values, 1e-3 … 1e3), then one exact ridge refit at the winner | the chosen alpha is in `alpha_`, per-alpha mean negated MSE in `cv_scores_`. Difference from sklearn, which defaults to the efficient leave-one-out route: same fitted coefficients for the chosen alpha, but selection is k-fold (`cv` parameter, fixed seed) |
 | `MultiOutputRegressor` | one independent clone of the base regressor per target column | `score` averages per-column R²; bit-identical persistence (the clones ride inside `estimators_`) |
+| `LassoCV` | coordinate-descent path over 10 log-spaced alphas (`alpha_max·1e-3 … alpha_max`), k-fold CV per alpha, refit at the winner | no warm starts (each alpha re-solved); `alpha_` + `cv_scores_` fitted |
+| `ElasticNetCV` | the same CV path at a fixed `l1_ratio` | sklearn also searches ratios — this class does not (documented) |
+| `IsotonicRegression` | PAVA (pool adjacent violators), weighted, then linear interpolation between block means | **exact** L2 isotonic solution; `increasing` / `out_of_bounds="clip"\|"nan"` / `y_min` / `y_max` |
+| `PoissonRegressor` | IRLS on the log link, L2 on slopes, deviance line search | full MLE for this family; `score` is **D²**, matching sklearn (other regressors score R²) |
+| `GammaRegressor` | IRLS on the log link, Gamma deviance | full MLE; responses must be strictly positive |
+| `TweedieRegressor` | IRLS with variance power `p ∈ (0, 2)`; 1<p<2 = compound Poisson-Gamma | exact for the Tweedie deviance; `power=1`/`2` coincide with Poisson/Gamma |
 | `Lasso` | coordinate descent, soft-threshold | `n_iter_` reports the passes taken |
 | `ElasticNet` | coordinate descent with the `l1_ratio` mix | |
 | `BayesianRidge` | MacKay evidence approximation, α and λ re-estimated each pass | returns `alpha_` / `lambda_` |
@@ -153,6 +159,27 @@ a hard hold-out.
 | `RandomProjection` | Johnson–Lindenstrauss, Gaussian or sparse | **approximation** — distances are preserved only in expectation |
 | `FeatureAgglomeration` | merge similar features and pool them | keeps interpretable groups while shrinking the space |
 
+## Preprocessing notes
+
+`TargetEncoder(smoothing, cv)` — with `cv > 1`, `fit_transform` encodes every
+row from the categories seen OUTSIDE its k-fold, so training features carry no
+information about the row's own target; `transform` on new data always uses the
+full-data encodings from `fit`. With `cv = 0` (the default) `fit_transform` is
+the plain full-data encoding, which **leaks** unless the encoder sits inside a
+Pipeline — that leak is documented, not hidden.
+
+`OneHotEncoder(min_frequency, max_categories)` groups rare categories into ONE
+appended "infrequent" column per feature (`infrequent_categories_` lists the
+grouped values; feature names end in `_infrequent`). `min_frequency` below 1 is
+a fraction of the sample count; `max_categories` keeps the most frequent
+`max_categories - 1` values plus the infrequent column. `drop_first` drops the
+first kept category.
+
+`LabelBinarizer` emits a SINGLE column for exactly two classes (sklearn's
+convention) and one-hot columns otherwise; `inverse_transform` maps back.
+`LabelEncoder.transform` now **throws** on unseen labels instead of silently
+emitting -1.
+
 ## Feature engineering
 
 **Scorers** (`f_regression`, `f_classif`, `chi2`, `mutual_info_regression`,
@@ -201,9 +228,15 @@ a small budget, then a growing budget for the survivors);
 expected-improvement proposals scored by a Gaussian-process surrogate.
 `nested_cross_validate` wraps a search object in an outer loop so the reported
 score is not contaminated by the inner model selection.
+`HalvingRandomSearchCV` samples `n_candidates` combinations up front, then runs
+the same successive-halving loop as `HalvingGridSearchCV`.
 
 `scoring` accepts a metric name (`"r2"`, `"accuracy"`, `"f1"`, `"roc_auc"`,
-`"neg_mean_squared_error"`, …) or a callable `fn(y_true, y_pred)`.
+`"neg_mean_squared_error"`, …) or a callable `fn(y_true, y_pred)` — a function
+value is called with the fold's true and predicted values and its return is
+used as the score (negate errors yourself to keep "higher is better"). A
+callable cannot be persisted; `save_model` refuses it, exactly as it refuses a
+`FunctionTransformer` closure.
 
 ## Metrics
 
@@ -238,6 +271,21 @@ classes, so it agrees with Cohen's kappa on the same predictions.
 `rand_score`, `normalized_mutual_info_score`, `adjusted_mutual_info_score`,
 `homogeneity_score`, `completeness_score`, `v_measure_score`,
 `fowlkes_mallows_score`, `contingency_matrix`.
+
+## Neighbors
+
+`NearestNeighbors` is brute force over the training matrix through
+`utils.pairwise_distances` — the same O(n_query·n_train·d) cost class as the
+k-NN estimators, and the same documented envelope. `kneighbors()` returns
+`distances` and `indices` (both `(n_query, k)`, sorted); querying with no `X`
+searches the training set and skips self-matches. `kneighbors_graph(mode)` is a
+dense (n_query, n_train) adjacency — connectivity ones or raw distances.
+
+`RadiusNeighborsClassifier` votes among the training rows within `radius`
+(`weights="uniform"` or `"distance"`); a row with no neighbour gets
+`outlier_label` or throws when that is null (sklearn's rule).
+`RadiusNeighborsRegressor` predicts the local (weighted) mean and throws on an
+empty neighbourhood.
 
 ## Anomaly detection
 

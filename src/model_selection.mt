@@ -862,8 +862,14 @@ public fn stratified_group_rows(y, groups: list) -> list {
     return out;
 }
 
-/// Apply a named scorer. All scorers are "higher is better".
-public fn score_estimator(est, X, y, scoring: string) -> float {
+/// Apply a scorer: a metric name, or a function value `fn(y_true, y_pred)`.
+/// All named scorers are "higher is better"; a callable is taken at face value
+/// (return a negated error yourself if you want "higher is better").
+/// A callable cannot be persisted — save_model refuses it, like any closure.
+public fn score_estimator(est, X, y, scoring) -> float {
+    if type_of(scoring) == "function" {
+        return scoring(y, est.predict(X));
+    }
     if scoring == "accuracy" {
         return met.accuracy_score(y, est.predict(X));
     }
@@ -1576,6 +1582,203 @@ public class RandomizedSearchCV extends BaseEstimator {
 
     public fn clone(self) {
         return self._inherit_params(new RandomizedSearchCV(null, map(), 10, 5, null, true, null));
+    }
+}
+
+/// Successive halving over RANDOMLY SAMPLED candidates: draws `n_candidates`
+/// combinations from the parameter distributions, then runs the same halving
+/// loop as `HalvingGridSearchCV` (many candidates on a small budget, survivors
+/// get a growing budget).
+public class HalvingRandomSearchCV extends BaseEstimator {
+    public let best_params_: map;
+    public let best_score_: float;
+    public let best_estimator_: any;
+    public let cv_results_: map;
+    /// Position of the winning sampled candidate (-1 unfitted).
+    public let best_index_: int;
+    /// Milliseconds spent on the final refit (0 when refit is disabled).
+    public let refit_time_: float;
+
+    fn new(estimator, param_distributions: map, n_candidates: int = 30,
+           cv: int = 3, scoring = null, factor: int = 3,
+           min_resources: float = 0.3, max_resources: float = 1.0,
+           refit: bool = true, random_state = null) {
+        self._init("search");
+        self._params = map(
+            "estimator", estimator,
+            "param_distributions", param_distributions,
+            "n_candidates", n_candidates,
+            "cv", cv,
+            "scoring", scoring,
+            "factor", factor,
+            "min_resources", min_resources,
+            "max_resources", max_resources,
+            "refit", refit,
+            "random_state", random_state
+        );
+        self.best_params_ = map();
+        self.best_score_ = -1.0e18;
+        self.best_estimator_ = null;
+        self.cv_results_ = map();
+        self.best_index_ = -1;
+        self.refit_time_ = 0.0;
+    }
+
+    public fn fit(self, X, y = null, groups = null) {
+        let Xa = core.check_X("HalvingRandomSearchCV.fit", X);
+        let n = Xa.shape[0];
+        let dists = self._params["param_distributions"];
+        let keys = dists.keys();
+        let base = self._params["estimator"];
+        let factor = int(self._params["factor"]);
+        if factor < 2 {
+            factor = 2;
+        }
+        let rng = u.random_state(self._params["random_state"]);
+        // sample the candidate pool up front (deduplicated)
+        let combos = list();
+        let seen = map();
+        let want = int(self._params["n_candidates"]);
+        let tries = 0;
+        while len(combos) < want and tries < want * 20 {
+            let combo = map();
+            let ki = 0;
+            while ki < len(keys) {
+                combo[keys[ki]] = sample_param(dists[keys[ki]], rng);
+                ki += 1;
+            }
+            let kk = param_key(combo);
+            if not seen.has(kk) {
+                seen[kk] = true;
+                combos.push(combo);
+            }
+            tries += 1;
+        }
+        if len(combos) == 0 {
+            throw "HalvingRandomSearchCV.fit: no candidate could be sampled";
+        }
+        let frac = float(self._params["min_resources"]);
+        let maxfrac = float(self._params["max_resources"]);
+        let history = list();
+        let alive = combos;
+        let best_score = -1.0e18;
+        let best_map = map();
+        let best_idx = -1;
+        let combo_index = map();
+        let ci = 0;
+        while ci < len(combos) {
+            combo_index[param_key(combos[ci])] = ci;
+            ci += 1;
+        }
+        let round_no = 0;
+        while len(alive) > 1 {
+            let size = int(float(n) * frac);
+            if size < 10 {
+                size = n;
+                if size > 10 {
+                    size = 10;
+                }
+            }
+            if size > n {
+                size = n;
+            }
+            let subset = rng.sample_indices(n, size);
+            let Xs = u.take_rows(Xa, subset);
+            let ys = null;
+            if y != null {
+                let ya = core.to_1d(y, "fit");
+                ys = u.from_list(labels_at_list(ya, subset));
+            }
+            let scored = list();
+            let c = 0;
+            while c < len(alive) {
+                let cand = base.clone();
+                cand.set_params(alive[c]);
+                let scores = cross_val_score(cand, Xs, ys, self._params["cv"], self._params["scoring"], null);
+                let mean = mean_of(scores);
+                scored.push(map("params", alive[c], "score", mean, "resources", size));
+                if mean > best_score {
+                    best_score = mean;
+                    best_map = alive[c];
+                }
+                c += 1;
+            }
+            history.push(map("round", round_no, "resources", size, "candidates", scored));
+            let vals = list();
+            let i = 0;
+            while i < len(scored) {
+                vals.push(scored[i]["score"]);
+                i += 1;
+            }
+            let order = u.argsort_floats(vals, true);
+            let keep = len(alive) / factor;
+            if keep < 1 {
+                keep = 1;
+            }
+            let nxt = list();
+            let q = 0;
+            while q < keep and q < len(order) {
+                nxt.push(alive[order[q]]);
+                q += 1;
+            }
+            alive = nxt;
+            frac = frac * float(factor);
+            if frac > maxfrac {
+                frac = maxfrac;
+            }
+            round_no += 1;
+            if size >= n {
+                break;
+            }
+        }
+        if len(alive) == 1 {
+            let cand = base.clone();
+            cand.set_params(alive[0]);
+            let scores = cross_val_score(cand, Xa, y, self._params["cv"], self._params["scoring"], groups);
+            let mean = mean_of(scores);
+            if mean > best_score {
+                best_score = mean;
+                best_map = alive[0];
+            }
+        }
+        self.cv_results_ = map("rounds", history);
+        self.best_score_ = best_score;
+        self.best_params_ = best_map;
+        if combo_index.has(param_key(best_map)) {
+            self.best_index_ = combo_index[param_key(best_map)];
+        }
+        if self._params["refit"] {
+            let rt0 = now_us();
+            let fitted = base.clone();
+            fitted.set_params(best_map);
+            if y == null {
+                fitted.fit(Xa);
+            } else {
+                fitted.fit(Xa, y);
+            }
+            self.best_estimator_ = fitted;
+            self.refit_time_ = float(now_us() - rt0) / 1000.0;
+        }
+        self.n_features_in_ = Xa.shape[1];
+        self._fitted = true;
+        return self;
+    }
+
+    public fn predict(self, X) {
+        return self.best_estimator_.predict(X);
+    }
+
+    public fn score(self, X, y) {
+        return self.best_estimator_.score(X, y);
+    }
+
+    /// A search object inherits the family of the estimator it wraps.
+    public fn family(self) -> string {
+        return self._params["estimator"].family();
+    }
+
+    public fn clone(self) {
+        return self._inherit_params(new HalvingRandomSearchCV(null, map(), 30, 3, null, 3, 0.3, 1.0, true, null));
     }
 }
 

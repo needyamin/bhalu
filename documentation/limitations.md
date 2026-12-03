@@ -230,6 +230,29 @@ plain ASCII with `\n` line endings and no endianness-dependent fields.
 estimator means adding a factory to `default_registry()`, otherwise its saved
 files cannot be loaded.
 
+## Phase-2 approximations and policies
+
+- **`LassoCV` / `ElasticNetCV`** re-solve each alpha from scratch (no warm
+  starts) and, for ElasticNet, cross-validate a single `l1_ratio`; sklearn
+  searches the ratio grid too. Selection is k-fold, not the efficient LOO.
+- **GLM scoring.** `PoissonRegressor.score`, `GammaRegressor.score` and
+  `TweedieRegressor.score` return **D²** (deviance-explained), matching
+  sklearn — every other regressor in this package scores by R². Named scorers
+  (`"r2"`, …) still work through `cross_val_score`.
+- **Radius estimators throw on empty neighbourhoods** unless
+  `outlier_label` is set — sklearn's rule. With a radius that is too small for
+  sparse data, expect throws rather than silent zeros.
+- **`IsotonicRegression` extrapolates flat.** Outside the fitted X range the
+  prediction clips to the end block values (`out_of_bounds="clip"`), or is NaN
+  with `"nan"`; there is no linear extrapolation.
+- **Scoring callables cannot be persisted.** A search object is not persistable
+  anyway; a pipeline whose step holds a closure is refused by `save_model`
+  before a file is written.
+- **`TargetEncoder(cv=0)` leaks** on `fit_transform` — it encodes with the full
+  data, including the row's own target. Use `cv > 1` for internal out-of-fold
+  encoding, or keep the encoder inside a `Pipeline` so cross-validation
+  re-fits it per fold.
+
 ## Streaming and partial fit
 
 `MiniBatchKMeans.partial_fit` runs one mini-batch step per call. The **first**

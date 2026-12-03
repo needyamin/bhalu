@@ -318,6 +318,7 @@ public class BaseEstimator {
     public let history_: any;
     public let hits_: any;
     public let importances_: any;
+    public let infrequent_categories_: any;
     public let inertia_: any;
     public let init_: any;
     public let init_scores_: any;
@@ -610,6 +611,9 @@ public class BaseEstimator {
         }
         if self.importances_ != null {
             out["importances_"] = self.importances_;
+        }
+        if self.infrequent_categories_ != null {
+            out["infrequent_categories_"] = self.infrequent_categories_;
         }
         if self.inertia_ != null {
             out["inertia_"] = self.inertia_;
@@ -1095,6 +1099,9 @@ public class BaseEstimator {
         }
         if m.has("importances_") {
             self.importances_ = m["importances_"];
+        }
+        if m.has("infrequent_categories_") {
+            self.infrequent_categories_ = m["infrequent_categories_"];
         }
         if m.has("inertia_") {
             self.inertia_ = m["inertia_"];

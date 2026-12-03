@@ -31,6 +31,7 @@ MODULES = [
     ("regression", "reg"),
     ("classification", "clf"),
     ("cluster", "clu"),
+    ("neighbors", "nb"),
     ("ensemble", "ens"),
     ("decomposition", "dc"),
     ("feature", "feat"),

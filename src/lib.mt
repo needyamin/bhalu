@@ -26,6 +26,7 @@ import "tree" as tree;
 import "regression" as reg;
 import "classification" as clf;
 import "cluster" as clu;
+import "neighbors" as nb;
 import "ensemble" as ens;
 import "decomposition" as dc;
 import "feature" as feat;
@@ -638,6 +639,10 @@ public fn linear_predict(X, coef: list, intercept: float, has_intercept_col: boo
 public fn coord_descent_fit(X, y: list, w: list, alpha: float, l1_ratio: float, max_iter: int, tol: float, fit_intercept: bool) -> map {
     return reg.coord_descent_fit(X, y, w, alpha, l1_ratio, max_iter, tol, fit_intercept);
 }
+public fn glm_irls_fit(X, y: list, w: list, alpha: float, power: float,
+                       max_iter: int, tol: float, fit_intercept: bool) -> map {
+    return reg.glm_irls_fit(X, y, w, alpha, power, max_iter, tol, fit_intercept);
+}
 
 // ---------------------------------------------------------------------------
 // classification.mt
@@ -871,7 +876,7 @@ public fn combinations(n: int, k: int) -> list {
 public fn stratified_group_rows(y, groups: list) -> list {
     return ms.stratified_group_rows(y, groups);
 }
-public fn score_estimator(est, X, y, scoring: string) -> float {
+public fn score_estimator(est, X, y, scoring) -> float {
     return ms.score_estimator(est, X, y, scoring);
 }
 public fn proba_column(P, c: int) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPID3R ML 0.1.0 — documentation</title>
-<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 160 classes, 390 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
+<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 171 classes, 391 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
 <style>
   :root{
     color-scheme: light;
@@ -205,14 +205,15 @@
   <a href="#catalogue">All modules</a>
       <a href="#m-utils">Utilities<i>2</i></a>
       <a href="#m-core">Core<i>6</i></a>
-      <a href="#m-preprocessing">Preprocessing<i>22</i></a>
-      <a href="#m-regression">Regression<i>22</i></a>
+      <a href="#m-preprocessing">Preprocessing<i>23</i></a>
+      <a href="#m-regression">Regression<i>28</i></a>
       <a href="#m-classification">Classification<i>26</i></a>
       <a href="#m-cluster">Clustering<i>15</i></a>
+      <a href="#m-neighbors">Neighbors<i>3</i></a>
       <a href="#m-ensemble">Ensemble<i>10</i></a>
       <a href="#m-decomposition">Decomposition<i>10</i></a>
       <a href="#m-feature">Feature engineering<i>11</i></a>
-      <a href="#m-model_selection">Model selection<i>13</i></a>
+      <a href="#m-model_selection">Model selection<i>14</i></a>
       <a href="#m-metrics">Metrics<i>0</i></a>
       <a href="#m-anomaly">Anomaly detection<i>9</i></a>
       <a href="#m-pipeline">Pipelines<i>5</i></a>
@@ -236,16 +237,16 @@
 <section id="overview">
   <p class="eyebrow">Spid3r package · machine learning</p>
   <h1>Machine learning that behaves like <em>a library</em>, not a script collection.</h1>
-  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 160 classes,
-  390 module functions, one estimator protocol, and a code-free model format.
+  <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 171 classes,
+  391 module functions, one estimator protocol, and a code-free model format.
   Every numeric routine — solves, factorisations, decompositions, quantiles — is delegated
   to <b>landlord</b>; this package contributes estimators, validation and glue.</p>
 
   <div class="stats">
-    <div class="stat"><b>160</b><span>classes</span></div>
-    <div class="stat"><b>390</b><span>functions</span></div>
-    <div class="stat"><b>17</b><span>modules</span></div>
-    <div class="stat"><b>39,918</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>171</b><span>classes</span></div>
+    <div class="stat"><b>391</b><span>functions</span></div>
+    <div class="stat"><b>18</b><span>modules</span></div>
+    <div class="stat"><b>42,001</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -1545,7 +1546,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Core</h3>
       <span class="file">src/core.mt</span>
-      <span class="mc">6 classes · 24 functions · 1954 lines</span>
+      <span class="mc">6 classes · 24 functions · 1961 lines</span>
     </div>
     <p class="mdesc">validation and the estimator hierarchy.</p>
     <table class="cat">
@@ -1720,7 +1721,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Preprocessing</h3>
       <span class="file">src/preprocessing.mt</span>
-      <span class="mc">22 classes · 4 functions · 2658 lines</span>
+      <span class="mc">23 classes · 4 functions · 3063 lines</span>
     </div>
     <p class="mdesc">scalers, encoders, imputers, feature construction.</p>
     <table class="cat">
@@ -1777,7 +1778,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">OneHotEncoder</code></td>
         <td class="base">BaseTransformer</td>
-        <td class="ctor"><code>drop_first=false, handle_unknown="error"</code></td>
+        <td class="ctor"><code>drop_first=false, handle_unknown="error", min_frequency=null, max_categories=null</code></td>
         <td class="note">One-hot encode integer-valued columns.</td>
       </tr>
       <tr class="hit">
@@ -1789,8 +1790,8 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">TargetEncoder</code></td>
         <td class="base">BaseTransformer</td>
-        <td class="ctor"><code>smoothing=1.0</code></td>
-        <td class="note">Replace each category with the (smoothed) mean of the target for that category.</td>
+        <td class="ctor"><code>smoothing=1.0, cv=0, random_state=null</code></td>
+        <td class="note"></td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">BinaryEncoder</code></td>
@@ -1858,6 +1859,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>lower=0.05, upper=0.05</code></td>
         <td class="note">Winsorise features: clip each column to its `[lower, 1-upper]` quantiles.</td>
       </tr>
+      <tr class="hit">
+        <td><code class="clsname">LabelBinarizer</code></td>
+        <td class="base">BaseTransformer</td>
+        <td class="ctor"><code>pos_label=null</code></td>
+        <td class="note">Binarise labels: binary problems get one column (1 for the positive class), multiclass gets one-hot columns.</td>
+      </tr>
       </tbody>
     </table>
     <p class="fnh">4 module functions</p>
@@ -1891,7 +1898,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Regression</h3>
       <span class="file">src/regression.mt</span>
-      <span class="mc">22 classes · 5 functions · 3616 lines</span>
+      <span class="mc">28 classes · 6 functions · 4665 lines</span>
     </div>
     <p class="mdesc">continuous-target estimators.</p>
     <table class="cat">
@@ -2029,9 +2036,45 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>estimator=null</code></td>
         <td class="note">Runs one regressor per target column of a (n, k) response matrix.</td>
       </tr>
+      <tr class="hit">
+        <td><code class="clsname">LassoCV</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>alphas=null, fit_intercept=true, max_iter=1000, tol=1.0e-4, cv=5, random_state=null</code></td>
+        <td class="note">Lasso with alpha selected by k-fold cross-validation.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">ElasticNetCV</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>alphas=null, l1_ratio=0.5, fit_intercept=true, max_iter=1000, tol=1.0e-4, cv=5, random_state=null</code></td>
+        <td class="note">Elastic net with alpha selected by k-fold cross-validation at a fixed `l1_ratio` (sklearn's `ElasticNetCV` searches ratios too — the difference is…</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">IsotonicRegression</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>increasing=true, out_of_bounds="clip", y_min=null, y_max=null</code></td>
+        <td class="note">Isotonic (monotone) regression by pool-adjacent-violators.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">PoissonRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true</code></td>
+        <td class="note">Poisson regression on the log link, fitted by IRLS (full MLE for this family — the deviance is the Poisson deviance, no approximation).</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">GammaRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true</code></td>
+        <td class="note">Gamma regression on the log link (IRLS, full MLE).</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">TweedieRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>power=1.5, alpha=1.0, max_iter=100, tol=1.0e-4, fit_intercept=true</code></td>
+        <td class="note">Tweedie regression for 1 &lt; power &lt; 2 (compound Poisson-Gamma): a point mass at zero plus a positive continuous part — the honest model for…</td>
+      </tr>
       </tbody>
     </table>
-    <p class="fnh">4 module functions <small>(1 internal helpers not listed)</small></p>
+    <p class="fnh">5 module functions <small>(1 internal helpers not listed)</small></p>
     <table class="cat fn">
       <thead><tr><th>Function</th><th>Returns</th><th>What it does</th></tr></thead>
       <tbody>
@@ -2055,6 +2098,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="base">map</td>
         <td class="note">Coordinate-descent fit shared by Lasso and ElasticNet.</td>
       </tr>
+      <tr class="hit">
+        <td class="ctor"><code>glm_irls_fit(X, y: list, w: list, alpha: float, power: float,
+                       max_iter: int, tol: float, fit_intercept: bool)</code></td>
+        <td class="base">map</td>
+        <td class="note">IRLS for a GLM with log link and Tweedie variance power `p`: Poisson = 1, Gamma = 2, 1 &lt; p &lt; 2 = compound Poisson-Gamma.</td>
+      </tr>
       </tbody>
     </table>
   </section>
@@ -2062,7 +2111,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Classification</h3>
       <span class="file">src/classification.mt</span>
-      <span class="mc">26 classes · 4 functions · 5238 lines</span>
+      <span class="mc">26 classes · 4 functions · 5266 lines</span>
     </div>
     <p class="mdesc">discrete-target estimators.</p>
     <table class="cat">
@@ -2222,7 +2271,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td><code class="clsname">CalibratedClassifierCV</code></td>
         <td class="base">BaseClassifier</td>
         <td class="ctor"><code>estimator=null, method="sigmoid", cv=3, random_state=null</code></td>
-        <td class="note">Calibrate a classifier's probabilities with Platt scaling, fitted on out-of-fold predictions from an internal stratified K-fold split.</td>
+        <td class="note"></td>
       </tr>
       </tbody>
     </table>
@@ -2459,6 +2508,37 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>k_sweep(X, k_min: int, k_max: int, random_state = null)</code></td>
         <td class="base">list</td>
         <td class="note">Elbow / silhouette sweep over a range of cluster counts for KMeans.</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="mod" id="m-neighbors">
+    <div class="mh">
+      <h3>Neighbors</h3>
+      <span class="file">src/neighbors.mt</span>
+      <span class="mc">3 classes · 0 functions · 380 lines</span>
+    </div>
+    <p class="mdesc">nearest-neighbour queries and radius estimators.</p>
+    <table class="cat">
+      <thead><tr><th>Class</th><th>Base</th><th>Constructor</th><th>What it does</th></tr></thead>
+      <tbody>
+      <tr class="hit">
+        <td><code class="clsname">NearestNeighbors</code></td>
+        <td class="base">BaseEstimator</td>
+        <td class="ctor"><code>n_neighbors=5, metric="euclidean"</code></td>
+        <td class="note">Unsupervised nearest-neighbour queries.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">RadiusNeighborsClassifier</code></td>
+        <td class="base">BaseClassifier</td>
+        <td class="ctor"><code>radius=1.0, weights="uniform", metric="euclidean", outlier_label=null</code></td>
+        <td class="note">Majority vote among the training rows within `radius`.</td>
+      </tr>
+      <tr class="hit">
+        <td><code class="clsname">RadiusNeighborsRegressor</code></td>
+        <td class="base">BaseRegressor</td>
+        <td class="ctor"><code>radius=1.0, weights="uniform", metric="euclidean"</code></td>
+        <td class="note">Mean target of the training rows within `radius` (`weights="distance"` uses 1/d).</td>
       </tr>
       </tbody>
     </table>
@@ -2876,7 +2956,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Model selection</h3>
       <span class="file">src/model_selection.mt</span>
-      <span class="mc">13 classes · 33 functions · 2176 lines</span>
+      <span class="mc">14 classes · 33 functions · 2379 lines</span>
     </div>
     <p class="mdesc">splitters, cross-validation, search.</p>
     <table class="cat">
@@ -2949,6 +3029,12 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="note">Random sampling from parameter distributions.</td>
       </tr>
       <tr class="hit">
+        <td><code class="clsname">HalvingRandomSearchCV</code></td>
+        <td class="base">BaseEstimator</td>
+        <td class="ctor"><code>estimator, param_distributions, n_candidates=30, cv=3, scoring=null, factor=3, min_resources=0.3, max_resources=1.0, refit=true, random_state=null</code></td>
+        <td class="note">Successive halving over RANDOMLY SAMPLED candidates: draws `n_candidates` combinations from the parameter distributions, then runs the same halving…</td>
+      </tr>
+      <tr class="hit">
         <td><code class="clsname">HalvingGridSearchCV</code></td>
         <td class="base">BaseEstimator</td>
         <td class="ctor"><code>estimator, param_grid, cv=3, scoring=null, factor=3, min_resources=0.3, max_resources=1.0, refit=true, random_state=null</code></td>
@@ -3018,9 +3104,9 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="note">Helper for `StratifiedGroupKFold.split`: zip row labels and groups into the row maps it expects.</td>
       </tr>
       <tr class="hit">
-        <td class="ctor"><code>score_estimator(est, X, y, scoring: string)</code></td>
+        <td class="ctor"><code>score_estimator(est, X, y, scoring)</code></td>
         <td class="base">float</td>
-        <td class="note">Apply a named scorer.</td>
+        <td class="note">Apply a scorer: a metric name, or a function value `fn(y_true, y_pred)`.</td>
       </tr>
       <tr class="hit">
         <td class="ctor"><code>proba_column(P, c: int)</code></td>
@@ -3816,7 +3902,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Persistence</h3>
       <span class="file">src/persistence.mt</span>
-      <span class="mc">0 classes · 15 functions · 860 lines</span>
+      <span class="mc">0 classes · 15 functions · 866 lines</span>
     </div>
     <p class="mdesc">versioned text model format.</p>
     <p class="fnh">11 module functions <small>(4 internal helpers not listed)</small></p>
@@ -4443,7 +4529,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>160 classes · 390 functions · 39,918 lines</span>
+  <span>171 classes · 391 functions · 42,001 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>
