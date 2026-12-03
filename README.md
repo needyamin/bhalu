@@ -1,6 +1,6 @@
 # SPID3R ML
 
-**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 171 classes (144 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 337 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
+**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 171 classes (144 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 340 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
 
 ```spid3r
 import "bhalu/lib" as ml;
@@ -137,7 +137,7 @@ let sweep = k_sweep(X, 2, 8, 42);
 | `core` | 6 | validation and the estimator hierarchy |
 | `utils` | 2 | `RandomState`, array helpers, distances, kernels, sampling, CV indices |
 
-171 classes and 391 module-level functions in total; 337 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
+171 classes and 394 module-level functions in total; 340 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
 
 ## The estimator protocol
 
@@ -292,12 +292,12 @@ model — see [limitations](documentation/limitations.md#the-transformer-is-toy-
 ## Tests and benchmarks
 
 ```bash
-python tools/run_tests.py           # all 20 suites
+python tools/run_tests.py           # all 21 suites
 python tools/run_tests.py reg pipe  # name filters
 python tools/run_tests.py -v        # verbose
 ```
 
-20 suites, ~90 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
+21 suites, ~100 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
 
 ```bash
 spid3r run benchmarks/run_benchmarks.mt   # Markdown table of fit/predict times
@@ -351,7 +351,7 @@ bhalu/
 │   ├── lib.mt                public facade (generated)
 │   ├── cli.mt                the `bhalu` binary
 │   └── README.md             layer map, module index, conventions
-├── tests/                    20 suites — index in tests/README.md
+├── tests/                    21 suites — index in tests/README.md
 ├── examples/                 6 runnable scripts — index in examples/README.md
 ├── benchmarks/               runner + committed results — index in benchmarks/README.md
 ├── documentation/

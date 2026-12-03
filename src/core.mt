@@ -125,6 +125,79 @@ public fn check_X(who: string, X) {
     return a;
 }
 
+/// Feature names for a matrix: the given list (validated) or the default
+/// `f0 … f(d-1)`. Names are positional metadata — arrays stay numeric — so
+/// only transformers that route or label columns consume them.
+public fn resolve_feature_names(who: string, feature_names, d: int) -> list {
+    if feature_names == null {
+        let out = list();
+        let i = 0;
+        while i < d {
+            out.push("f" + string(i));
+            i += 1;
+        }
+        return out;
+    }
+    if type_of(feature_names) != "list" {
+        throw who + ": feature_names must be a list of strings";
+    }
+    if len(feature_names) != d {
+        throw who + ": feature_names has " + string(len(feature_names)) +
+              " entries but X has " + string(d) + " columns";
+    }
+    let out = list();
+    let i = 0;
+    while i < len(feature_names) {
+        out.push(string(feature_names[i]));
+        i += 1;
+    }
+    return out;
+}
+
+/// Column index of `name` inside `names`; throws with the known names listed.
+public fn column_index_of(who: string, names: list, name: string) -> int {
+    let i = 0;
+    while i < len(names) {
+        if names[i] == name {
+            return i;
+        }
+        i += 1;
+    }
+    throw who + ": no feature named '" + name + "' (known: " + string(names) + ")";
+    return -1;
+}
+
+/// Resolve one selector (int, name, or a list mixing both) to column indices.
+public fn resolve_selector(who: string, sel, names: list, d: int) -> list {
+    if sel == null {
+        let all = list();
+        let k = 0;
+        while k < d {
+            all.push(k);
+            k += 1;
+        }
+        return all;
+    }
+    if type_of(sel) == "list" {
+        let out = list();
+        let i = 0;
+        while i < len(sel) {
+            let v = sel[i];
+            if type_of(v) == "string" {
+                out.push(column_index_of(who, names, v));
+            } else {
+                out.push(int(v));
+            }
+            i += 1;
+        }
+        return out;
+    }
+    if type_of(sel) == "string" {
+        return list(column_index_of(who, names, sel));
+    }
+    return list(int(sel));
+}
+
 /// Validate an (X, y) pair: matching lengths, finite values.
 public fn check_Xy(who: string, X, y) {
     let a = check_X(who, X);

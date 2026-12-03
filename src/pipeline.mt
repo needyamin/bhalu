@@ -928,6 +928,10 @@ public class ColumnTransformer extends BaseTransformer {
     public let remainder: string;
     public let remainder_columns_: list;
     public let output_widths_: list;
+    /// Column names seen during fit (from `feature_names=`, or f0…fd-1).
+    public let feature_names_in_: list;
+    /// Selectors resolved to integer indices at fit time.
+    public let resolved_columns_: list;
 
     fn new(transformers: list, remainder: string = "drop") {
         self._init_tr("ColumnTransformer");
@@ -939,6 +943,8 @@ public class ColumnTransformer extends BaseTransformer {
         self.remainder = remainder;
         self.remainder_columns_ = list();
         self.output_widths_ = list();
+        self.feature_names_in_ = list();
+        self.resolved_columns_ = list();
     }
 
     public fn named_transformers(self) -> map {
@@ -951,30 +957,29 @@ public class ColumnTransformer extends BaseTransformer {
         return out;
     }
 
+    /// Resolve step `i`'s selector against the feature names. Integer
+    /// selectors pass through; strings match `feature_names_in_`.
     fn columns_of(self, i: int, d: int) -> list {
-        let c = self.transformers[i]["columns"];
-        if c == null {
-            let all = list();
-            let k = 0;
-            while k < d {
-                all.push(k);
-                k += 1;
-            }
-            return all;
-        }
-        return c;
+        let who = "ColumnTransformer[" + self.transformers[i]["name"] + "]";
+        return core.resolve_selector(who, self.transformers[i]["columns"],
+                                     self.feature_names_in_, d);
     }
 
-    public fn fit(self, X, y = null) {
+    /// `feature_names` names the columns so selectors may be strings; without
+    /// it the columns are `f0 … f(d-1)` and selectors must be integers.
+    public fn fit(self, X, y = null, feature_names = null) {
         let Xa = pipe_check_X("ColumnTransformer.fit", X);
         check_steps(self.transformers, "ColumnTransformer.fit");
         let d = Xa.shape[1];
+        self.feature_names_in_ = core.resolve_feature_names(
+            "ColumnTransformer.fit", feature_names, d);
         let used = list();
         let k = 0;
         while k < d {
             used.push(false);
             k += 1;
         }
+        let resolved = list();
         let i = 0;
         while i < len(self.transformers) {
             let st = self.transformers[i];
@@ -992,6 +997,7 @@ public class ColumnTransformer extends BaseTransformer {
             }
             let sub = u.take_cols(Xa, cols);
             est.fit(sub, y);
+            resolved.push(cols);
             i += 1;
         }
         let rest = list();
@@ -1003,6 +1009,7 @@ public class ColumnTransformer extends BaseTransformer {
             k += 1;
         }
         self.remainder_columns_ = rest;
+        self.resolved_columns_ = resolved;
         self.n_features_in_ = d;
         self._fitted = true;
         return self;
@@ -1016,11 +1023,15 @@ public class ColumnTransformer extends BaseTransformer {
         let d = Xa.shape[1];
         let out = null;
         let widths = list();
+        let resolved = list();
         let i = 0;
         while i < len(self.transformers) {
             let st = self.transformers[i];
             let est = st["est"];
             let cols = self.columns_of(i, d);
+            if i < len(self.resolved_columns_) {
+                cols = self.resolved_columns_[i];
+            }
             let sub = u.take_cols(Xa, cols);
             let part = core.check_X("ColumnTransformer.transform[" + st["name"] + "]", est.transform(sub));
             widths.push(part.shape[1]);
@@ -1069,7 +1080,12 @@ public class ColumnTransformer extends BaseTransformer {
         if self.remainder == "passthrough" {
             let k = 0;
             while k < len(self.remainder_columns_) {
-                out.push("remainder__x" + string(self.remainder_columns_[k]));
+                let ci = self.remainder_columns_[k];
+                if ci < len(self.feature_names_in_) {
+                    out.push("remainder__" + self.feature_names_in_[ci]);
+                } else {
+                    out.push("remainder__x" + string(ci));
+                }
                 k += 1;
             }
         }
@@ -1126,6 +1142,8 @@ public class ColumnTransformer extends BaseTransformer {
                    "remainder", self.remainder,
                    "remainder_columns_", self.remainder_columns_,
                    "output_widths_", self.output_widths_,
+                   "feature_names_in_", self.feature_names_in_,
+                   "resolved_columns_", self.resolved_columns_,
                    "n_features_in_", self.n_features_in_,
                    "_fitted", self._fitted);
     }
@@ -1144,6 +1162,12 @@ public class ColumnTransformer extends BaseTransformer {
         }
         if m.has("output_widths_") {
             self.output_widths_ = m["output_widths_"];
+        }
+        if m.has("feature_names_in_") {
+            self.feature_names_in_ = m["feature_names_in_"];
+        }
+        if m.has("resolved_columns_") {
+            self.resolved_columns_ = m["resolved_columns_"];
         }
         if m.has("n_features_in_") {
             self.n_features_in_ = m["n_features_in_"];

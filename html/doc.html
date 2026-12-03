@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPID3R ML 0.1.0 — documentation</title>
-<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 171 classes, 391 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
+<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 171 classes, 394 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
 <style>
   :root{
     color-scheme: light;
@@ -238,15 +238,15 @@
   <p class="eyebrow">Spid3r package · machine learning</p>
   <h1>Machine learning that behaves like <em>a library</em>, not a script collection.</h1>
   <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 171 classes,
-  391 module functions, one estimator protocol, and a code-free model format.
+  394 module functions, one estimator protocol, and a code-free model format.
   Every numeric routine — solves, factorisations, decompositions, quantiles — is delegated
   to <b>landlord</b>; this package contributes estimators, validation and glue.</p>
 
   <div class="stats">
     <div class="stat"><b>171</b><span>classes</span></div>
-    <div class="stat"><b>391</b><span>functions</span></div>
+    <div class="stat"><b>394</b><span>functions</span></div>
     <div class="stat"><b>18</b><span>modules</span></div>
-    <div class="stat"><b>42,001</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>42,245</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -1546,7 +1546,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Core</h3>
       <span class="file">src/core.mt</span>
-      <span class="mc">6 classes · 24 functions · 1961 lines</span>
+      <span class="mc">6 classes · 27 functions · 2034 lines</span>
     </div>
     <p class="mdesc">validation and the estimator hierarchy.</p>
     <table class="cat">
@@ -1590,7 +1590,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       </tr>
       </tbody>
     </table>
-    <p class="fnh">24 module functions</p>
+    <p class="fnh">27 module functions</p>
     <table class="cat fn">
       <thead><tr><th>Function</th><th>Returns</th><th>What it does</th></tr></thead>
       <tbody>
@@ -1618,6 +1618,21 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
         <td class="ctor"><code>check_X(who: string, X)</code></td>
         <td class="base">—</td>
         <td class="note">Validate X for a transformer / predictor: 2-D, non-empty, finite.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>resolve_feature_names(who: string, feature_names, d: int)</code></td>
+        <td class="base">list</td>
+        <td class="note">Feature names for a matrix: the given list (validated) or the default `f0 … f(d-1)`.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>column_index_of(who: string, names: list, name: string)</code></td>
+        <td class="base">int</td>
+        <td class="note">Column index of `name` inside `names`; throws with the known names listed.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>resolve_selector(who: string, sel, names: list, d: int)</code></td>
+        <td class="base">list</td>
+        <td class="note">Resolve one selector (int, name, or a list mixing both) to column indices.</td>
       </tr>
       <tr class="hit">
         <td class="ctor"><code>check_Xy(who: string, X, y)</code></td>
@@ -1898,7 +1913,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Regression</h3>
       <span class="file">src/regression.mt</span>
-      <span class="mc">28 classes · 6 functions · 4665 lines</span>
+      <span class="mc">28 classes · 6 functions · 4686 lines</span>
     </div>
     <p class="mdesc">continuous-target estimators.</p>
     <table class="cat">
@@ -1973,7 +1988,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">DecisionTreeRegressor</code></td>
         <td class="base">BaseRegressor</td>
-        <td class="ctor"><code>max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="squared_error", splitter="best", random_state=null</code></td>
+        <td class="ctor"><code>max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="squared_error", splitter="best", random_state=null, monotonic_cst=null</code></td>
         <td class="note">CART regression tree.</td>
       </tr>
       <tr class="hit">
@@ -2956,7 +2971,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Model selection</h3>
       <span class="file">src/model_selection.mt</span>
-      <span class="mc">14 classes · 33 functions · 2379 lines</span>
+      <span class="mc">14 classes · 33 functions · 2432 lines</span>
     </div>
     <p class="mdesc">splitters, cross-validation, search.</p>
     <table class="cat">
@@ -3721,7 +3736,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Pipelines</h3>
       <span class="file">src/pipeline.mt</span>
-      <span class="mc">5 classes · 15 functions · 1425 lines</span>
+      <span class="mc">5 classes · 15 functions · 1449 lines</span>
     </div>
     <p class="mdesc">composition, caching, column routing.</p>
     <table class="cat">
@@ -4529,7 +4544,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>171 classes · 391 functions · 42,001 lines</span>
+  <span>171 classes · 394 functions · 42,245 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

@@ -289,6 +289,15 @@ public fn to_proba(x, who: string) {
 public fn check_X(who: string, X) {
     return core.check_X(who, X);
 }
+public fn resolve_feature_names(who: string, feature_names, d: int) -> list {
+    return core.resolve_feature_names(who, feature_names, d);
+}
+public fn column_index_of(who: string, names: list, name: string) -> int {
+    return core.column_index_of(who, names, name);
+}
+public fn resolve_selector(who: string, sel, names: list, d: int) -> list {
+    return core.resolve_selector(who, sel, names, d);
+}
 public fn check_Xy(who: string, X, y) {
     return core.check_Xy(who, X, y);
 }

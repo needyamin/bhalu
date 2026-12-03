@@ -67,7 +67,7 @@ deliberate trade-off; anything marked **exact** is solved to convergence.
 | `RANSACRegressor` | random minimal subsets, keep the model with most inliers | `inlier_threshold` in target units; **approximation** — no guarantee of the global optimum |
 | `TheilSenRegressor` | repeated-median slope per feature | tolerates up to ~29 % gross outliers; **approximation** when subsampled |
 | `QuantileRegressor` | IRLS on the pinball loss | `quantile` in (0, 1) |
-| `DecisionTreeRegressor` | CART, squared error | `criterion` also accepts `absolute_error` and `friedman_mse` |
+| `DecisionTreeRegressor` | CART, squared error | `criterion` also accepts `absolute_error` and `friedman_mse`; `monotonic_cst` (list of -1/0/+1 per feature) enforces monotone predictions — see the note below |
 | `RandomForestRegressor` | bagged CART with per-node feature subsampling | |
 | `ExtraTreesRegressor` | random feature **and** random threshold per node | lower variance, slightly higher bias |
 | `GradientBoostingRegressor` | Friedman GBM, squared-error gradients | `learning_rate`, `subsample`, `max_depth` |
@@ -194,6 +194,21 @@ does greedy forward or backward search with a cross-validated score.
 `CategoricalTransformer` passes numeric columns through and encodes the listed
 categorical ones, which makes it safe as a pipeline step.
 
+## Pipelines
+
+**Feature names.** Arrays stay positional; names are metadata. `ColumnTransformer.fit(X, y, feature_names)` records `feature_names_in_` and resolves selectors that are **strings** (exact name matches) as well as integers, including mixed lists like `list("age", 3)`. Without `feature_names` the columns are `f0 … f(d-1)` and selectors must be integers. `get_feature_names_out()` prefixes each output with its step name; the passthrough remainder uses the original names. Names and resolved indices ride in `get_state`, so a saved router reloads identical. Slices, globs and callable selectors are **not** supported — exact names only, which is the honest subset of sklearn's selector language.
+
+**Monotone constraints** (regressor trees). `monotonic_cst = list(+1, -1, 0, …)`
+per feature. Two mechanisms, both in the CART arena: (1) a split on a
+constrained feature is rejected when the child means are ordered the wrong way;
+(2) each node clips its value into bounds inherited from constrained ancestors,
+and constrained children tighten those bounds (`left.hi = v`, `right.lo = v` for
++1, mirrored for −1). Leaves are clipped the same way, so every low-side leaf is
+≤ every high-side leaf. The cost is fit quality — monotone predictions cannot
+chase noise that bends the wrong way. Only `DecisionTreeRegressor` implements
+it; the ensembles build their own arenas on residuals and are not constrained
+(see limitations).
+
 ## Model selection
 
 **Splitters** — `KFold`, `StratifiedKFold`, `RepeatedKFold`, `LeaveOneOut`,
@@ -209,7 +224,12 @@ non-empty. It consumes `stratified_group_rows(y, groups)` rows.
 
 **Cross-validation** — `cross_val_score` returns the list of fold scores;
 `cross_validate` returns a map with `test_score`, `mean`, `std`, `fit_time`,
-`score_time`; `cross_val_predict` returns the stacked out-of-fold predictions;
+`score_time`. Pass `scoring` as a **list** and one fit per fold scores every
+metric: the top-level fields describe the first metric and `per_metric` carries
+`<name>_scores` / `<name>_mean` / `<name>_std` for each (callables are named
+`callable_1`, …). Search classes stay single-metric — they maximise one number
+by definition; `cross_val_score` refuses a list with a pointer to
+`cross_validate`; `cross_val_predict` returns the stacked out-of-fold predictions;
 `method = "predict_proba"` additionally aligns every fold's probability
 columns to the sorted unique labels of `y` (folds that never saw a class emit
 0.0 in that column — the same convention as sklearn).

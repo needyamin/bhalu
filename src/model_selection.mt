@@ -979,6 +979,9 @@ public fn cross_val_score(est, X, y = null, cv = 5, scoring = null,
     let n = Xa.shape[0];
     let folds = resolve_folds(cv, n, y, groups);
     let sc = scoring;
+    if type_of(sc) == "list" {
+        throw "cross_val_score: pass ONE metric; use cross_validate for a multi-metric report";
+    }
     if sc == null {
         sc = default_scoring(est, y);
     }
@@ -1006,6 +1009,13 @@ public fn cross_val_score(est, X, y = null, cv = 5, scoring = null,
 }
 
 /// Cross-validation returning both the scores and per-fold timings.
+/// Cross-validation returning both the scores and per-fold timings.
+///
+/// `scoring` may be a single metric (name or callable) or a LIST of them. With
+/// a list, one fit per fold scores every metric; the top-level `test_score` /
+/// `mean` / `std` describe the FIRST metric (backward compatible), and
+/// `per_metric` carries `<name>_scores`, `<name>_mean`, `<name>_std` for all
+/// of them. Callables are named `callable_1`, `callable_2`, … in the report.
 public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
                          groups = null) -> map {
     let Xa = core.check_X("cross_validate", X);
@@ -1015,7 +1025,34 @@ public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
     if sc == null {
         sc = default_scoring(est, y);
     }
-    let scores = list();
+    let multi = type_of(sc) == "list";
+    let metrics = list();
+    let names = list();
+    if multi {
+        let mi = 0;
+        while mi < len(sc) {
+            metrics.push(sc[mi]);
+            if type_of(sc[mi]) == "function" {
+                names.push("callable_" + string(mi + 1));
+            } else {
+                names.push(string(sc[mi]));
+            }
+            mi += 1;
+        }
+        if len(metrics) == 0 {
+            throw "cross_validate: scoring list is empty";
+        }
+    } else {
+        metrics.push(sc);
+        names.push("score");
+    }
+    // one list of fold scores per metric
+    let by_metric = list();
+    let mi = 0;
+    while mi < len(metrics) {
+        by_metric.push(list());
+        mi += 1;
+    }
     let fit_times = list();
     let score_times = list();
     let sizes = list();
@@ -1034,12 +1071,15 @@ public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
             cand.fit(Xtr, u.from_list(labels_at_list(ya, tr)));
         }
         let t1 = now_ms();
-        if y == null {
-            scores.push(score_estimator(cand, Xte, null, sc));
-        } else {
+        let yte = null;
+        if y != null {
             let ya2 = core.to_1d(y, "cross_validate");
-            let yte = u.from_list(labels_at_list(ya2, te));
-            scores.push(score_estimator(cand, Xte, yte, sc));
+            yte = u.from_list(labels_at_list(ya2, te));
+        }
+        mi = 0;
+        while mi < len(metrics) {
+            by_metric[mi].push(score_estimator(cand, Xte, yte, metrics[mi]));
+            mi += 1;
         }
         let t2 = now_ms();
         fit_times.push(t1 - t0);
@@ -1047,15 +1087,28 @@ public fn cross_validate(est, X, y = null, cv = 5, scoring = null,
         sizes.push(len(tr));
         f += 1;
     }
-    return map(
-        "test_score", scores,
-        "mean", mean_of(scores),
-        "std", std_of(scores),
+    let out = map(
+        "test_score", by_metric[0],
+        "mean", mean_of(by_metric[0]),
+        "std", std_of(by_metric[0]),
         "fit_time", fit_times,
         "score_time", score_times,
         "train_size", sizes,
         "scoring", sc
     );
+    if multi {
+        let per = map();
+        mi = 0;
+        while mi < len(metrics) {
+            per[names[mi] + "_scores"] = by_metric[mi];
+            per[names[mi] + "_mean"] = mean_of(by_metric[mi]);
+            per[names[mi] + "_std"] = std_of(by_metric[mi]);
+            mi += 1;
+        }
+        out["per_metric"] = per;
+        out["metrics"] = names;
+    }
+    return out;
 }
 
 /// Out-of-fold predictions, useful for stacking and residual analysis.

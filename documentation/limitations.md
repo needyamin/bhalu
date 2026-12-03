@@ -253,6 +253,22 @@ files cannot be loaded.
   encoding, or keep the encoder inside a `Pipeline` so cross-validation
   re-fits it per fold.
 
+## Structural limits after Phase 3
+
+- **Feature names are metadata, not a column type.** `ColumnTransformer` accepts
+  an optional `feature_names` argument and resolves string selectors by exact
+  match; every other estimator stays purely positional. There is no global
+  `feature_names_in_` on arbitrary estimators, no slice/glob/callable selectors,
+  and no `verbose_feature_names_out` switch.
+- **Monotone constraints are tree-regressor only.** `DecisionTreeRegressor`
+  enforces them exactly (split filter + bounds clipping). Ensembles and
+  boosting build on residuals where per-tree constraints do not compose into a
+  monotone ensemble, so `monotonic_cst` is rejected there rather than
+  half-honoured. The constraint costs fit quality by construction.
+- **Multi-metric scoring is report-only.** `cross_validate` scores a list of
+  metrics per fold; the search classes still optimise a single number, and
+  `cross_val_score` refuses a list instead of silently picking one.
+
 ## Streaming and partial fit
 
 `MiniBatchKMeans.partial_fit` runs one mini-batch step per call. The **first**

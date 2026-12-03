@@ -4,7 +4,7 @@ Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
 - 171 classes (estimators, transformers, splitters, search objects, bases)
-- 391 module-level functions, 337 of them re-exported by `ml/lib`
+- 394 module-level functions, 340 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -26,7 +26,7 @@ checker can resolve the name in return annotations.
 ## Contents
 
 - [Utilities](#utilities) — random state, array helpers, distances, kernels, sampling, CV indices (2 classes, 73 functions)
-- [Core](#core) — validation and the estimator hierarchy (6 classes, 24 functions)
+- [Core](#core) — validation and the estimator hierarchy (6 classes, 27 functions)
 - [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (23 classes, 4 functions)
 - [Regression](#regression) — continuous-target estimators (28 classes, 6 functions)
 - [Classification](#classification) — discrete-target estimators (26 classes, 4 functions)
@@ -603,6 +603,24 @@ ml.check_X(who: string, X)
 Validate X for a transformer / predictor: 2-D, non-empty, finite.
 
 ```spid3r
+ml.resolve_feature_names(who: string, feature_names, d: int) -> list
+```
+
+Feature names for a matrix: the given list (validated) or the default `f0 … f(d-1)`. Names are positional metadata — arrays stay numeric — so only transformers that route or label columns consume them.
+
+```spid3r
+ml.column_index_of(who: string, names: list, name: string) -> int
+```
+
+Column index of `name` inside `names`; throws with the known names listed.
+
+```spid3r
+ml.resolve_selector(who: string, sel, names: list, d: int) -> list
+```
+
+Resolve one selector (int, name, or a list mixing both) to column indices.
+
+```spid3r
 ml.check_Xy(who: string, X, y)
 ```
 
@@ -1050,7 +1068,7 @@ Ridge regression with an unpenalised intercept, solved on the normal equations w
 | `RANSACRegressor` | `BaseRegressor` | `residual_threshold=null, max_trials=100, min_samples=null, random_state=null, fit_intercept=true` |
 | `TheilSenRegressor` | `BaseRegressor` | `max_subpopulation=2000, random_state=null, fit_intercept=true` |
 | `QuantileRegressor` | `BaseRegressor` | `quantile=0.5, alpha=0.0, max_iter=200, tol=1.0e-6, fit_intercept=true` |
-| `DecisionTreeRegressor` | `BaseRegressor` | `max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="squared_error", splitter="best", random_state=null` |
+| `DecisionTreeRegressor` | `BaseRegressor` | `max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="squared_error", splitter="best", random_state=null, monotonic_cst=null` |
 | `RandomForestRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="squared_error", oob_score=false, random_state=null` |
 | `ExtraTreesRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, random_state=null` |
 | `GradientBoostingRegressor` | `BaseRegressor` | `n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, loss="squared_error", random_state=null` |
@@ -1197,7 +1215,7 @@ Extends `BaseRegressor`.
 CART regression tree.
 
 ```spid3r
-DecisionTreeRegressor(max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = null, criterion: string = "squared_error", splitter: string = "best", random_state = null)
+DecisionTreeRegressor(max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = null, criterion: string = "squared_error", splitter: string = "best", random_state = null, monotonic_cst = null)
 ```
 
 Methods beyond the estimator protocol:
@@ -3154,7 +3172,7 @@ ml.cross_validate(est, X, y = null, cv = 5, scoring = null,
                          groups = null) -> map
 ```
 
-Cross-validation returning both the scores and per-fold timings.
+Cross-validation returning both the scores and per-fold timings. Cross-validation returning both the scores and per-fold timings. `scoring` may be a single metric (name or callable) or a LIST of them. With a list, one fit per fold scores every metric; the top-level `test_score` / `mean` / `std` describe the FIRST metric (backward compatible), and `per_metric` carries `<name>_scores`, `<name>_mean`, `<name>_std` for all of them. Callables are named `callable_1`, `callable_2`, … in the report.
 
 ```spid3r
 ml.cross_val_predict(est, X, y = null, cv = 5, method: string = "predict",

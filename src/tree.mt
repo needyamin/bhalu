@@ -147,11 +147,28 @@ public fn build_regression_tree(X, y: list, w: list, rows: list, p: map, rng, fe
     if max_thr < 2 {
         max_thr = 32;
     }
-    grow_reg_node(arena, X, y, w, rows, 0, max_depth, min_split, min_leaf, criterion, splitter, max_thr, rng, feature_k, d);
+    let cst = null;
+    if p.has("monotonic_cst") {
+        cst = p["monotonic_cst"];
+    }
+    grow_reg_node(arena, X, y, w, rows, 0, max_depth, min_split, min_leaf,
+                  criterion, splitter, max_thr, rng, feature_k, d,
+                  cst, -1.0e18, 1.0e18);
     return arena;
 }
 
-fn grow_reg_node(arena, X, y: list, w: list, rows: list, depth: int, max_depth: int, min_split: int, min_leaf: int, criterion: string, splitter: string, max_thr: int, rng, feature_k, d: int) -> int {
+/// Clamp `v` into [lo, hi].
+fn clip_val(v: float, lo: float, hi: float) -> float {
+    if v < lo {
+        return lo;
+    }
+    if v > hi {
+        return hi;
+    }
+    return v;
+}
+
+fn grow_reg_node(arena, X, y: list, w: list, rows: list, depth: int, max_depth: int, min_split: int, min_leaf: int, criterion: string, splitter: string, max_thr: int, rng, feature_k, d: int, cst, lo: float, hi: float) -> int {
     let n = len(rows);
     // weighted statistics of this node
     let sw = 0.0;
@@ -168,21 +185,25 @@ fn grow_reg_node(arena, X, y: list, w: list, rows: list, depth: int, max_depth: 
     }
     let mean = u.safe_div(sy, sw);
     if n < min_split or depth >= max_depth or sw <= 0.0 {
-        let idx = append_node(arena, -1, 0.0, -1, -1, mean, list());
+        let idx = append_node(arena, -1, 0.0, -1, -1, clip_val(mean, lo, hi), list());
         return idx;
     }
     let feats = pick_features(d, feature_k, rng);
     let best = null;
     if splitter == "random" {
-        best = random_reg_split(X, y, w, rows, feats, sw, sy, syy, min_leaf, rng);
+        best = random_reg_split(X, y, w, rows, feats, sw, sy, syy, min_leaf, rng, cst);
     } else {
-        best = best_reg_split(X, y, w, rows, feats, sw, sy, syy, min_leaf, criterion, max_thr);
+        best = best_reg_split(X, y, w, rows, feats, sw, sy, syy, min_leaf, criterion, max_thr, cst);
     }
     if best["feature"] < 0 or best["gain"] <= 1.0e-12 {
-        let idx2 = append_node(arena, -1, 0.0, -1, -1, mean, list());
+        let idx2 = append_node(arena, -1, 0.0, -1, -1, clip_val(mean, lo, hi), list());
         return idx2;
     }
-    let node = append_node(arena, best["feature"], best["threshold"], -1, -1, mean, list());
+    // the node's own value is clipped into the inherited monotone bounds; the
+    // constrained children inherit tightened bounds, which is what makes every
+    // leaf on the low side <= v <= every leaf on the high side.
+    let v = clip_val(mean, lo, hi);
+    let node = append_node(arena, best["feature"], best["threshold"], -1, -1, v, list());
     let left_rows = list();
     let right_rows = list();
     let t = 0;
@@ -195,15 +216,29 @@ fn grow_reg_node(arena, X, y: list, w: list, rows: list, depth: int, max_depth: 
         }
         t += 1;
     }
-    let li = grow_reg_node(arena, X, y, w, left_rows, depth + 1, max_depth, min_split, min_leaf, criterion, splitter, max_thr, rng, feature_k, d);
-    let ri = grow_reg_node(arena, X, y, w, right_rows, depth + 1, max_depth, min_split, min_leaf, criterion, splitter, max_thr, rng, feature_k, d);
+    let lo_l = lo;
+    let hi_l = hi;
+    let lo_r = lo;
+    let hi_r = hi;
+    if cst != null {
+        let cj = int(cst[best["feature"]]);
+        if cj > 0 {
+            hi_l = v;
+            lo_r = v;
+        } else if cj < 0 {
+            lo_l = v;
+            hi_r = v;
+        }
+    }
+    let li = grow_reg_node(arena, X, y, w, left_rows, depth + 1, max_depth, min_split, min_leaf, criterion, splitter, max_thr, rng, feature_k, d, cst, lo_l, hi_l);
+    let ri = grow_reg_node(arena, X, y, w, right_rows, depth + 1, max_depth, min_split, min_leaf, criterion, splitter, max_thr, rng, feature_k, d, cst, lo_r, hi_r);
     arena["left"][node] = li;
     arena["right"][node] = ri;
     return node;
 }
 
 /// Search the best split for a regression node.
-fn best_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy: float, syy: float, min_leaf: int, criterion: string, max_thr: int) {
+fn best_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy: float, syy: float, min_leaf: int, criterion: string, max_thr: int, cst) {
     let n = len(rows);
     let d = X.shape[1];
     let parent_sse = syy - sy * sy / sw;
@@ -295,8 +330,24 @@ fn best_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy: f
             let lcount = cut;
             let rcount = n - cut;
             if lcount >= min_leaf and rcount >= min_leaf and lw > 0.0 and rw > 0.0 {
+                // monotone constraint: a split on a constrained feature must
+                // keep the child means ordered, or the children would be
+                // clipped back onto the node value and the split would buy
+                // nothing but noise
+                let allowed = true;
+                if cst != null {
+                    let cj = int(cst[feat]);
+                    if cj > 0 and (ly / lw) > (ry / rw) {
+                        allowed = false;
+                    }
+                    if cj < 0 and (ly / lw) < (ry / rw) {
+                        allowed = false;
+                    }
+                }
                 let gain = 0.0;
-                if criterion == "poisson" {
+                if not allowed {
+                    gain = 0.0;
+                } else if criterion == "poisson" {
                     let ml = ly / lw;
                     let mr = ry / rw;
                     let dl = poisson_dev(si, w, y, 0, cut, ml);
@@ -611,7 +662,7 @@ fn best_clf_split(X, yi: list, k: int, w: list, rows: list, feats: list, parent_
 // ---------------------------------------------------------------------------
 
 /// Draw a random feature and a random threshold between two observed values.
-fn random_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy: float, syy: float, min_leaf: int, rng) {
+fn random_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy: float, syy: float, min_leaf: int, rng, cst) {
     let n = len(rows);
     let d = X.shape[1];
     let parent_sse = syy - sy * sy / sw;
@@ -656,7 +707,20 @@ fn random_reg_split(X, y: list, w: list, rows: list, feats: list, sw: float, sy:
             let ry = sy - ly;
             let ryy = syy - lyy;
             if lcount >= min_leaf and rcount >= min_leaf and lw > 0.0 and rw > 0.0 {
-                let gain = parent_sse - (lyy - ly * ly / lw) - (ryy - ry * ry / rw);
+                let allowed = true;
+                if cst != null {
+                    let cj = int(cst[feat]);
+                    if cj > 0 and (ly / lw) > (ry / rw) {
+                        allowed = false;
+                    }
+                    if cj < 0 and (ly / lw) < (ry / rw) {
+                        allowed = false;
+                    }
+                }
+                let gain = 0.0;
+                if allowed {
+                    gain = parent_sse - (lyy - ly * ly / lw) - (ryy - ry * ry / rw);
+                }
                 if gain > best_gain {
                     best_gain = gain;
                     best_feature = feat;

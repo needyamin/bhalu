@@ -1621,12 +1621,13 @@ public class DecisionTreeRegressor extends BaseRegressor {
     public let depth_: int;
     public let n_leaves_: int;
 
-    fn new(max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = null, criterion: string = "squared_error", splitter: string = "best", random_state = null) {
+    fn new(max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = null, criterion: string = "squared_error", splitter: string = "best", random_state = null, monotonic_cst = null) {
         self._init_reg("DecisionTreeRegressor");
         self._params = map(
             "max_depth", max_depth, "min_samples_split", min_samples_split,
             "min_samples_leaf", min_samples_leaf, "max_features", max_features,
-            "criterion", criterion, "splitter", splitter, "random_state", random_state
+            "criterion", criterion, "splitter", splitter, "random_state", random_state,
+            "monotonic_cst", monotonic_cst
         );
         self.tree_ = map();
         self.feature_importances_ = list();
@@ -1646,6 +1647,26 @@ public class DecisionTreeRegressor extends BaseRegressor {
             self._params["min_samples_leaf"], self._params["max_features"],
             self._params["criterion"], self._params["splitter"]
         );
+        // per-feature monotone constraints: +1 increasing, -1 decreasing, 0 free
+        let mc = self._params["monotonic_cst"];
+        if mc != null {
+            if type_of(mc) != "list" {
+                throw "DecisionTreeRegressor.fit: monotonic_cst must be a list of d integers";
+            }
+            if len(mc) != d {
+                throw "DecisionTreeRegressor.fit: monotonic_cst has " + string(len(mc)) +
+                      " entries but X has " + string(d) + " features";
+            }
+            let cj = 0;
+            while cj < len(mc) {
+                let vj = int(mc[cj]);
+                if vj != -1 and vj != 0 and vj != 1 {
+                    throw "DecisionTreeRegressor.fit: monotonic_cst entries must be -1, 0 or 1";
+                }
+                cj += 1;
+            }
+            p["monotonic_cst"] = mc;
+        }
         let fk = resolve_max_features(self._params["max_features"], d);
         let rows = list();
         let i = 0;

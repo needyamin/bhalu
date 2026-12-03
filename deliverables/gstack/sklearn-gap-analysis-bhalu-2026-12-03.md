@@ -29,10 +29,16 @@ module (`NearestNeighbors`, `RadiusNeighborsClassifier`,
 — which was previously accepted and silently ignored. Verified by
 `tests/test_phase2.mt`; 20/20 suites green, selftest 33/0, installable.
 
-**Phase 3 — not started** (by design): `feature_names_in_` tracking is the
-gate for string selectors; tree monotone constraints touch the shared CART
-arena; AOT vector kernels are toolchain work (the native backend still panics
-on this package). `LatentDirichletAllocation` remains optional/unstarted.
+**Phase 3 — shipped (the parts that live in this package).** `feature_names_in_`
+on `ColumnTransformer` plus string selectors (exact names, mixed int/name
+lists); multi-metric `cross_validate` (`per_metric`); `monotonic_cst` on
+`DecisionTreeRegressor` (split filter + bounds clipping, verified 0 violations
+on both directions). Verified by `tests/test_phase3.mt`; 21/21 suites green.
+**Still out of scope:** global name tracking on every estimator (names stay a
+`ColumnTransformer` feature), monotone constraints on ensembles (per-tree
+constraints do not compose), AOT vector kernels (toolchain work — the native
+backend still panics on this package), `n_jobs` (no concurrency in the VM), and
+`LatentDirichletAllocation` (optional).
 
 ---
 
