@@ -11,11 +11,11 @@ spid3r run benchmarks/run_benchmarks.mt > benchmarks/results.md
 
 ## What is measured
 
-Wall-clock milliseconds from `now_ms()`, split into `fit` and `predict`. Data
-generation is excluded from the timer. Each row refits from scratch, so the
-numbers are end-to-end cost, not a warm-cache micro-benchmark. They are
-**order-of-magnitude** figures: `now_ms()` has millisecond granularity, so a `3`
-means "under a millisecond of real work plus measurement noise", not "exactly 3".
+Wall-clock time from `now_us()` (available since Spid3r 1.5.5), reported in
+milliseconds with one decimal, split into `fit` and `predict`. Data generation
+is excluded from the timer. Each row refits from scratch, so the numbers are
+end-to-end cost, not a warm-cache micro-benchmark. Sub-millisecond steps now
+read as e.g. `0.4` instead of a meaningless `0`.
 
 The table is grouped by what is being varied, with blank separator rows:
 

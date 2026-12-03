@@ -245,7 +245,7 @@
     <div class="stat"><b>155</b><span>classes</span></div>
     <div class="stat"><b>380</b><span>functions</span></div>
     <div class="stat"><b>17</b><span>modules</span></div>
-    <div class="stat"><b>38,487</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>38,500</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -299,8 +299,8 @@ println(model.score(sc.transform(Xte), yte));</code></pre>
 <section id="install">
   <h2>Install</h2>
   <pre><code>spkg install ml</code></pre>
-  <p>Depends on <code>landlord &gt;= 0.4.0</code>, declared in <code>spider.toml</code>.
-  Requires Spid3r <code>&gt;= 1.0.0</code>; tested against 1.5.4.</p>
+  <p>Depends on <code>landlord ^0.4.1</code>, declared in <code>spider.toml</code>.
+  Requires Spid3r <code>&gt;= 1.5.5</code>.</p>
 
   <h4>From a checkout</h4>
   <p>The repository vendors <code>landlord</code> under <code>vendor/landlord/</code>, so the
@@ -309,12 +309,10 @@ println(model.score(sc.transform(Xte), yte));</code></pre>
 spid3r run src/cli.mt selftest</code></pre>
 
   <div class="warn-box">
-    <p><b>Construct with <code>ClassName(args)</code>, never <code>new ClassName(args)</code>.</b>
-    Spid3r's <code>new</code> binds only the members declared on that class; the inherited chain
-    is not linked. A <code>new StandardScaler()</code> therefore has no <code>kind()</code>,
-    <code>family()</code>, <code>is_fitted()</code>, <code>get_params()</code>,
-    <code>clone()</code> or <code>fit_transform()</code>, and it fails far from the construction
-    site. <code>new NDArray(...)</code> is fine — it has no base class.</p>
+    <p><b>Construct with <code>ClassName(args)</code>.</b> Since Spid3r 1.5.5,
+    <code>new ClassName(args)</code> also works — the old narrowed-static-type defect
+    is fixed — but the bare form remains the convention: every doc snippet, example
+    and test uses it, and it is the only spelling that also compiles on 1.5.4.</p>
   </div>
 </section>
 
@@ -3554,7 +3552,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Pipelines</h3>
       <span class="file">src/pipeline.mt</span>
-      <span class="mc">5 classes · 15 functions · 1422 lines</span>
+      <span class="mc">5 classes · 15 functions · 1425 lines</span>
     </div>
     <p class="mdesc">composition, caching, column routing.</p>
     <table class="cat">
@@ -3841,7 +3839,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Plotting</h3>
       <span class="file">src/plot.mt</span>
-      <span class="mc">5 classes · 50 functions · 2821 lines</span>
+      <span class="mc">5 classes · 50 functions · 2824 lines</span>
     </div>
     <p class="mdesc">SVG figures, a layer grammar and an HTML report.</p>
     <table class="cat">
@@ -4030,43 +4028,43 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <table class="bench">
       <thead><tr><th>model</th><th>n</th><th>d</th><th>fit (ms)</th><th>predict (ms)</th></tr></thead>
       <tbody>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">200</td><td class="num">8</td><td class="num">3</td><td class="num">3</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">200</td><td class="num">8</td><td class="num">8</td><td class="num">3</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">200</td><td class="num">8</td><td class="num">65</td><td class="num">4</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">200</td><td class="num">8</td><td class="num">3</td><td class="num">722</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">200</td><td class="num">8</td><td class="num">37</td><td class="num">4</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">500</td><td class="num">8</td><td class="num">7</td><td class="num">7</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">500</td><td class="num">8</td><td class="num">21</td><td class="num">6</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">500</td><td class="num">8</td><td class="num">196</td><td class="num">11</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">500</td><td class="num">8</td><td class="num">6</td><td class="num">5019</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">500</td><td class="num">8</td><td class="num">87</td><td class="num">9</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">1000</td><td class="num">8</td><td class="num">14</td><td class="num">14</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">1000</td><td class="num">8</td><td class="num">40</td><td class="num">12</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">441</td><td class="num">22</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">13</td><td class="num">20921</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">188</td><td class="num">19</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">2000</td><td class="num">8</td><td class="num">29</td><td class="num">28</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">2000</td><td class="num">8</td><td class="num">81</td><td class="num">25</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">973</td><td class="num">46</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">27</td><td class="num">87214</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">363</td><td class="num">36</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">200</td><td class="num">8</td><td class="num">2.5</td><td class="num">2.4</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">200</td><td class="num">8</td><td class="num">6.6</td><td class="num">2.2</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">200</td><td class="num">8</td><td class="num">52.9</td><td class="num">4.1</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">200</td><td class="num">8</td><td class="num">3.0</td><td class="num">655.8</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">200</td><td class="num">8</td><td class="num">26.9</td><td class="num">3.1</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">500</td><td class="num">8</td><td class="num">6.1</td><td class="num">5.9</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">500</td><td class="num">8</td><td class="num">15.7</td><td class="num">5.3</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">500</td><td class="num">8</td><td class="num">156.1</td><td class="num">9.7</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">500</td><td class="num">8</td><td class="num">6.1</td><td class="num">4606.3</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">500</td><td class="num">8</td><td class="num">68.2</td><td class="num">8.2</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">1000</td><td class="num">8</td><td class="num">12.8</td><td class="num">12.4</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">1000</td><td class="num">8</td><td class="num">30.8</td><td class="num">11.6</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">362.9</td><td class="num">21.4</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">13.6</td><td class="num">19046.3</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">137.8</td><td class="num">16.3</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">2000</td><td class="num">8</td><td class="num">25.5</td><td class="num">25.0</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">2000</td><td class="num">8</td><td class="num">62.8</td><td class="num">23.3</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">764.1</td><td class="num">43.6</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">26.1</td><td class="num">78123.7</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">268.8</td><td class="num">32.3</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">4</td><td class="num">9</td><td class="num">4</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">4</td><td class="num">3</td><td class="num">13</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">16</td><td class="num">76</td><td class="num">14</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">16</td><td class="num">14</td><td class="num">157</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">64</td><td class="num">1001</td><td class="num">54</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">64</td><td class="num">128</td><td class="num">3145</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">4</td><td class="num">7.4</td><td class="num">3.9</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">4</td><td class="num">2.9</td><td class="num">11.6</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">16</td><td class="num">55.1</td><td class="num">13.3</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">16</td><td class="num">13.8</td><td class="num">142.1</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">64</td><td class="num">681.4</td><td class="num">50.4</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">64</td><td class="num">106.4</td><td class="num">2866.2</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>RandomForestRegressor(25)</code></td><td class="num">800</td><td class="num">6</td><td class="num">8747</td><td class="num">211</td></tr>
-      <tr class="hit"><td><code>LogisticRegression</code></td><td class="num">800</td><td class="num">6</td><td class="num">173</td><td class="num">10</td></tr>
-      <tr class="hit"><td><code>KNeighborsClassifier(k=5)</code></td><td class="num">800</td><td class="num">6</td><td class="num">15</td><td class="num">12045</td></tr>
-      <tr class="hit"><td><code>DecisionTreeClassifier(depth 6)</code></td><td class="num">800</td><td class="num">6</td><td class="num">245</td><td class="num">14</td></tr>
-      <tr class="hit"><td><code>KMeans(k=5, n_init=3)</code></td><td class="num">600</td><td class="num">2</td><td class="num">243</td><td class="num">16</td></tr>
-      <tr class="hit"><td><code>DBSCAN(eps=0.6, min=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">1823</td><td class="num">0</td></tr>
-      <tr class="hit"><td><code>AgglomerativeClustering(k=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">7548</td><td class="num">0</td></tr>
+      <tr class="hit"><td><code>RandomForestRegressor(25)</code></td><td class="num">800</td><td class="num">6</td><td class="num">7118.6</td><td class="num">190.7</td></tr>
+      <tr class="hit"><td><code>LogisticRegression</code></td><td class="num">800</td><td class="num">6</td><td class="num">130.5</td><td class="num">7.5</td></tr>
+      <tr class="hit"><td><code>KNeighborsClassifier(k=5)</code></td><td class="num">800</td><td class="num">6</td><td class="num">15.1</td><td class="num">10748.8</td></tr>
+      <tr class="hit"><td><code>DecisionTreeClassifier(depth 6)</code></td><td class="num">800</td><td class="num">6</td><td class="num">188.4</td><td class="num">14.0</td></tr>
+      <tr class="hit"><td><code>KMeans(k=5, n_init=3)</code></td><td class="num">600</td><td class="num">2</td><td class="num">230.4</td><td class="num">16.2</td></tr>
+      <tr class="hit"><td><code>DBSCAN(eps=0.6, min=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">1726.8</td><td class="num">0.0</td></tr>
+      <tr class="hit"><td><code>AgglomerativeClustering(k=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">6930.1</td><td class="num">0.0</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>IsolationForest(100 trees)</code></td><td class="num">800</td><td class="num">4</td><td class="num">945</td><td class="num">370</td></tr>
+      <tr class="hit"><td><code>IsolationForest(100 trees)</code></td><td class="num">800</td><td class="num">4</td><td class="num">961.1</td><td class="num">430.0</td></tr>
       </tbody>
     </table>
   <p><b>Reading it.</b> Linear-in-<code>n</code> models (ridge, logistic, a single tree, histogram
@@ -4211,9 +4209,9 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       </tr>
       <tr>
         <td>a method is missing on a model you just built</td>
-        <td><code>new ClassName(...)</code> binds only that class's own members — the inherited
-        chain is not linked</td>
-        <td>construct with <code>ClassName(...)</code>, never <code>new</code></td>
+        <td>on Spid3r 1.5.4, <code>new ClassName(...)</code> bound only that class's own
+        members; fixed in 1.5.5</td>
+        <td>construct with <code>ClassName(...)</code> — the convention everywhere in this package</td>
       </tr>
     </tbody>
   </table>
@@ -4362,7 +4360,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>155 classes · 380 functions · 38,487 lines</span>
+  <span>155 classes · 380 functions · 38,500 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

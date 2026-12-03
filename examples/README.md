@@ -38,14 +38,17 @@ architecture and why the attention gradient is written out.
 ## Note on output formatting
 
 Spid3r's `string(float)` prints the full binary expansion
-(`0.9888999999999991`), and there is no printf-style formatting. Every example
-therefore calls `u.fmt_float(value, digits)` and `u.pad_left` / `u.pad_right` from
-`src/utils.mt` to keep the printed tables aligned. If you copy a snippet into your
-own program, copy those helpers too — otherwise your columns will not line up.
+(`0.9888999999999991`). The language gained `to_fixed`/`to_sci`/`format` in
+1.5.5, but `to_fixed` rounds half-to-even and prints `-0.00`, which reads badly
+in tables — so every example still calls `u.fmt_float(value, digits)` and
+`u.pad_left` / `u.pad_right` from `src/utils.mt` (half-up rounding, no negative
+zero). If you copy a snippet into your own program, copy those helpers too —
+otherwise your columns will not line up.
 
 ## Note on construction
 
-Always write `Ridge(...)`, never `new Ridge(...)`. `new` narrows the value's static
-type to that class alone, so inherited members (`kind`, `family`, `is_fitted`,
-`get_params`, `fit_transform`) stop resolving. See
+Write `Ridge(...)`. Since Spid3r 1.5.5 `new Ridge(...)` also works — the old
+narrowed-static-type defect is fixed — but the bare form remains the convention:
+every doc snippet, example and test uses it, and it is the only spelling that
+also compiles on 1.5.4. See
 [`documentation/limitations.md`](../documentation/limitations.md).

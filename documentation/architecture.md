@@ -349,19 +349,20 @@ changed the design:
 |---|---|
 | No reflection (`get_field` / `set_field` do not exist) | the 153-field `any` block on `BaseEstimator` |
 | Constructors are not chained | every concrete constructor calls `_init_*` |
-| Inherited *methods* only resolve when the base class is imported **by name** in the consuming file | every module that extends a base imports it explicitly |
-| `new ns.Class()` is a parse error | classes are imported by name, never reached through a module alias |
-| `new ClassName(...)` binds **only** the members declared on that class — the inherited chain is not linked | construct with `ClassName(...)`. With `new`, `kind()`, `family()`, `is_fitted()`, `get_params()` and `fit_transform()` are all missing, because they come from the base classes |
+| ~~Inherited methods resolve only when the base class is imported by name~~ — **fixed in Spid3r 1.5.5** | base classes are still imported by name in each module; it is harmless and keeps 1.5.4 compatibility |
+| ~~`new ns.Class()` is a parse error~~ — **fixed in Spid3r 1.5.5** | classes are imported by name anyway; module-qualified construction now also works |
+| ~~`new ClassName(...)` binds only the members declared on that class~~ — **fixed in Spid3r 1.5.5** | the bare `ClassName(...)` form remains the convention (it was the only safe spelling on 1.5.4, and every doc snippet uses it); `new X(args)` is now equally correct |
 | A field may be declared only once per class | the generated field block excludes `n_features_in_`, `n_iter_`, `converged_` |
 | Return annotations are checked statically | any class named in a `->` annotation is imported by name |
-| Division by zero throws | `safe_div` everywhere a denominator could vanish |
+| ~~Division by zero throws~~ — **float division is IEEE-754 in Spid3r 1.5.5** (`1.0/0.0 = inf`, `0.0/0.0 = NaN`); integer division still traps | `safe_div` remains, but with its own contract: it returns a caller-chosen `fallback` (default `0.0`) rather than propagating `inf`/`NaN` |
 | `list.remove(v)` removes **by value** | index-based removal uses `pop()` or a rebuild |
-| No list slicing, no `range()` | loops are `while i < n` with explicit indices |
+| No list slicing (the `0..n` range form exists since 1.5.5) | loops are `while i < n` with explicit indices |
 | `for` over a list while mutating it misbehaves | keys are snapshotted into a list before removal |
 | `RandomState.normal()` takes no arguments | `mu + sigma * rng.normal()` |
 | A local variable named `ll` silently shadows the landlord alias | never name a local `ll` |
-| Strings have no `join` | strings are built with `+=` in a loop |
+| `join(list, sep)` exists since Spid3r 1.5.5 | string building keeps the `+=` style where it is incremental; `join` is used where a list is rendered at once |
 | `ord(ch)` but no `s.char_code()` | checksum uses `ord(s[j])` |
+| `type_of(instance)` returns the **class name** since Spid3r 1.5.5 (was the generic `"instance"`) | type probes are exact now — landlord's `is_array` is `type_of(x) == "NDArray"`; nothing may test `type_of(v) == "instance"` |
 | A missing loop increment manifests as out-of-memory, not an error | every `while` is reviewed for its increment |
 | There is no autograd and `landlord.nn` ships no attention layer | `neural.mt` derives the forward *and* backward pass of causal self-attention by hand, and `tests/test_neural.mt` checks every parameter against a finite difference |
 

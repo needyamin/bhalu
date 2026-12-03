@@ -506,10 +506,17 @@ fn cmd_plots() {
 
 fn time_it(label: string, body) {
     let f = body;
-    let t0 = now_ms();
+    let t0 = now_us();
     let r = f();
-    let dt = now_ms() - t0;
-    println("  " + label + "  " + string(dt) + " ms");
+    let dt_us = now_us() - t0;
+    // microsecond clock (Spid3r 1.5.5): show us below 1 ms, ms above
+    let txt = "";
+    if dt_us < 1000 {
+        txt = string(dt_us) + " us";
+    } else {
+        txt = u.fmt_float(float(dt_us) / 1000.0, 2) + " ms";
+    }
+    println("  " + label + "  " + txt);
     return r;
 }
 

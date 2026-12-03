@@ -66,7 +66,7 @@ an upgrade is a reviewable diff rather than a blind copy-paste.
    new table if timings moved materially.
 6. `python tools/gen_doc_html.py` so the published page carries the new numbers.
 
-The version floor is declared in `spider.toml` (`landlord = { version = ">=0.4.0" }`).
+The version floor is declared in `spider.toml` (`landlord = { version = "^0.4.1" }`).
 Keep it in step with the manifest: the floor is what a package manager reads, the
 manifest is what the vendored tree actually is.
 

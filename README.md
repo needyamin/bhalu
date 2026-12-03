@@ -13,7 +13,7 @@ model.fit(sc.fit_transform(Xtr), ytr);
 println(model.score(sc.transform(Xte), yte));
 ```
 
-Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r interpreter with no other dependency than `landlord`.
+Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r VM with no other dependency than `landlord`.
 
 ---
 
@@ -40,7 +40,7 @@ Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r in
 spkg install ml
 ```
 
-`ml` depends on `landlord >= 0.4.0` (declared in `spider.toml`), which `spkg` resolves for you.
+`ml` depends on `landlord ^0.4.1` (declared in `spider.toml`), which `spkg` resolves for you.
 
 ### Working from a checkout
 
@@ -53,7 +53,7 @@ spid3r run src/cli.mt selftest
 
 Imports inside the package are file-relative and carry no directory prefix (`import "utils" as u;`), so the same sources resolve whether they sit in `src/` during development or flattened into `vendor/bhalu/` after `spkg install`. User code imports the package by name (`import "bhalu/lib" as ml;`, `import { Ridge } from "bhalu/regression";`).
 
-**Requires** Spid3r `>= 1.0.0`. Tested against Spid3r 1.5.4.
+**Requires** Spid3r `>= 1.5.5` (the package uses `now_us()` for benchmark timing and relies on 1.5.5's cross-module inheritance checking).
 
 ## Quick start
 

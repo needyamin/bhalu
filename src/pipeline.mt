@@ -60,12 +60,15 @@ public fn value_str(v) -> string {
         }
         return out + "}";
     }
-    if t == "instance" {
-        // an estimator: describe() already renders class + parameters
+    // Spid3r 1.5.5: type_of(instance) returns the class name, so there is no
+    // generic "instance" tag any more. Anything that is not a primitive is
+    // rendered with describe() when it answers — string(instance) prints an
+    // address, which would make cache keys unstable across runs.
+    if t != "int" and t != "float" and t != "bool" and t != "string" and t != "bytes" {
         try {
             return v.describe();
         } catch (e) {
-            return "<instance>";
+            return "<" + t + ">";
         }
     }
     return string(v);

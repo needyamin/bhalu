@@ -1312,7 +1312,10 @@ public class GG {
 
     // --- domains -----------------------------------------------------------
 
-    fn domains(self) -> map {
+    // public: the module-level figure helpers (plot_scatter & co.) read the
+    // data domain to pad the frame; the 1.5.5 checker enforces privacy that
+    // 1.5.4 only promised.
+    public fn domains(self) -> map {
         let xlo = 1.0e308;
         let xhi = -1.0e308;
         let ylo = 1.0e308;

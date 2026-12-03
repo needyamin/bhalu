@@ -65,10 +65,10 @@ python tools/gen_doc_html.py  # html/doc.html
 
 ## Conventions
 
-- Construct with `ClassName(...)`, never `new ClassName(...)` — `new` narrows the
-  value's static type to that class alone, so inherited members (`kind()`,
-  `family()`, `is_fitted()`, `get_params()`, `fit_transform()`) stop resolving and
-  the program does not compile.
+- Construct with `ClassName(...)`. Since Spid3r 1.5.5 `new ClassName(...)` also
+  works (constructor args and inherited members both resolve), but the bare form
+  is the convention — every doc snippet, example and test uses it, and it is the
+  only spelling that also compiles on 1.5.4.
 - Never mutate `_params` outside `fit`/`set_params`; `clone` relies on it.
 - Declare every fitted attribute on `BaseEstimator` before using it — there is no
   reflection, so an undeclared field is invisible to `get_state`/`set_state`.

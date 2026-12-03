@@ -183,9 +183,9 @@ public fn serialisable_params(est) -> map {
 }
 
 fn is_estimator(v) -> bool {
-    if type_of(v) != "instance" {
-        return false;
-    }
+    // Spid3r 1.5.5: type_of(instance) returns the class name, so there is no
+    // generic "instance" tag any more — probe the protocol instead. Calling a
+    // method on a non-instance throws and is caught below.
     try {
         let k = v.kind();
         return type_of(k) == "string";

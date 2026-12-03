@@ -4253,6 +4253,7 @@ Methods beyond the estimator protocol:
 - `ylim(lo, hi)`
 - `xticks(labels)`
 - `nogrid()`
+- `domains()`
 - `svg()`
 - `save(path)`
 

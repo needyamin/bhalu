@@ -4,8 +4,8 @@
 //
 // Every row is a fresh fit on freshly generated data, so the numbers reflect
 // end-to-end cost (data generation excluded from the timer).  Timings are wall
-// clock milliseconds from `now_ms()` and are therefore coarse: treat them as
-// order-of-magnitude, not micro-benchmarks.
+// clock from `now_us()` (Spid3r 1.5.5), reported in milliseconds with one
+// decimal — sub-millisecond predictions no longer read as 0.
 
 import "landlord/lib" as ll;
 import "src/utils" as u;
@@ -104,16 +104,16 @@ fn make_blobs(n: int, k: int, seed: int) -> map {
 }
 
 fn bench(label: string, n: int, d: int, fit, predict) {
-    let t0 = now_ms();
+    let t0 = now_us();
     let f = fit;
     let model = f();
-    let fit_ms = now_ms() - t0;
-    let t1 = now_ms();
+    let fit_ms = float(now_us() - t0) / 1000.0;
+    let t1 = now_us();
     let p = predict;
     p(model);
-    let pred_ms = now_ms() - t1;
+    let pred_ms = float(now_us() - t1) / 1000.0;
     println("| " + pad(label, 30) + "| " + rpad(string(n), 6) + " | " + rpad(string(d), 5) +
-            " | " + rpad(string(fit_ms), 8) + " | " + rpad(string(pred_ms), 8) + " |");
+            " | " + rpad(u.fmt_float(fit_ms, 1), 8) + " | " + rpad(u.fmt_float(pred_ms, 1), 8) + " |");
 }
 
 fn main() {

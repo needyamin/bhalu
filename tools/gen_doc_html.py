@@ -501,8 +501,8 @@ println(model.score(sc.transform(Xte), yte));</code></pre>
 <section id="install">
   <h2>Install</h2>
   <pre><code>spkg install ml</code></pre>
-  <p>Depends on <code>landlord &gt;= 0.4.0</code>, declared in <code>spider.toml</code>.
-  Requires Spid3r <code>&gt;= 1.0.0</code>; tested against 1.5.4.</p>
+  <p>Depends on <code>landlord ^0.4.1</code>, declared in <code>spider.toml</code>.
+  Requires Spid3r <code>&gt;= 1.5.5</code>.</p>
 
   <h4>From a checkout</h4>
   <p>The repository vendors <code>landlord</code> under <code>vendor/landlord/</code>, so the
@@ -511,12 +511,10 @@ println(model.score(sc.transform(Xte), yte));</code></pre>
 spid3r run src/cli.mt selftest</code></pre>
 
   <div class="warn-box">
-    <p><b>Construct with <code>ClassName(args)</code>, never <code>new ClassName(args)</code>.</b>
-    Spid3r's <code>new</code> binds only the members declared on that class; the inherited chain
-    is not linked. A <code>new StandardScaler()</code> therefore has no <code>kind()</code>,
-    <code>family()</code>, <code>is_fitted()</code>, <code>get_params()</code>,
-    <code>clone()</code> or <code>fit_transform()</code>, and it fails far from the construction
-    site. <code>new NDArray(...)</code> is fine — it has no base class.</p>
+    <p><b>Construct with <code>ClassName(args)</code>.</b> Since Spid3r 1.5.5,
+    <code>new ClassName(args)</code> also works — the old narrowed-static-type defect
+    is fixed — but the bare form remains the convention: every doc snippet, example
+    and test uses it, and it is the only spelling that also compiles on 1.5.4.</p>
   </div>
 </section>
 
@@ -1504,9 +1502,9 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       </tr>
       <tr>
         <td>a method is missing on a model you just built</td>
-        <td><code>new ClassName(...)</code> binds only that class's own members — the inherited
-        chain is not linked</td>
-        <td>construct with <code>ClassName(...)</code>, never <code>new</code></td>
+        <td>on Spid3r 1.5.4, <code>new ClassName(...)</code> bound only that class's own
+        members; fixed in 1.5.5</td>
+        <td>construct with <code>ClassName(...)</code> — the convention everywhere in this package</td>
       </tr>
     </tbody>
   </table>

@@ -17,9 +17,17 @@ you can observe today.
 
 ## Runtime and performance
 
-`ml` runs on the Spid3r interpreter. There is no BLAS, no vectorised NumPy-style
+`ml` runs on the Spid3r VM. There is no BLAS, no vectorised NumPy-style
 dispatch, and no parallelism — every inner loop is a `while` over a flat float
-list. The consequences are visible and large:
+list. Spid3r 1.5.5 added two things that move the ceiling:
+
+- the interpreter loop itself is unchanged, but **microsecond timing**
+  (`now_us`) arrived, so sub-millisecond steps are measurable;
+- the **native (AOT) backend now resolves imports**, and on a plain
+  elementwise loop it runs ~40× faster than the VM (a 200k-element sum: 466 µs
+  native vs 18.4 ms VM). The backend is still young — it currently panics
+  compiling parts of this package — so `ml` remains VM-targeted until it is
+  stable.
 
 | Operation | Cost | Measured |
 |---|---|---|
@@ -239,14 +247,13 @@ files cannot be loaded.
 
 ## Maintenance hazards
 
-**Construct with `ClassName(args)`, never `new ClassName(args)`.** Spid3r's `new`
-binds only the members declared on the class itself; the inherited chain is not
-linked. An estimator built with `new` therefore has no `kind()`, `family()`,
-`is_fitted()`, `get_params()`, `set_params()`, `clone()` or `fit_transform()`,
-and the failure surfaces as `class 'Ridge' has no method 'kind'` at the first
-inherited call — far from the construction site. Every example and test in this
-package uses the bare form. `new` remains correct for classes with no base, such
-as `new NDArray(shape, data, dtype)`.
+**Construct with `ClassName(args)` — both construction forms now work.**
+Spid3r 1.5.5 fixed the two `new` defects this package was written around: `new
+ClassName(args)` now calls the constructor with its arguments, and inherited
+members resolve through the checker even across module boundaries. The bare
+form `ClassName(args)` remains the convention here (every example, test and doc
+snippet uses it, and it was the only safe spelling on 1.5.4), but `new
+Ridge(1.0)` is now equally correct.
 
 **The 153-field block on `BaseEstimator` is generated, not derived.** Spid3r has
 no reflection, so `get_state` / `set_state` can only reach attributes that are
