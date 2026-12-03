@@ -12,7 +12,7 @@
 
 import "landlord/lib" as ll;
 import "src/utils" as u;
-import { RandomState } from "src/utils";
+import { RandomState, Progress } from "src/utils";
 import "src/preprocessing" as pp;
 import { StandardScaler, SimpleImputer, PolynomialFeatures } from "src/preprocessing";
 import "src/regression" as reg;
@@ -80,6 +80,35 @@ fn main() {
     println("  best score  = " + u.fmt_float(gs.best_score_, 6));
     println("  best model  = " + gs.best_estimator_.describe());
     println("  hold-out r2 = " + u.fmt_float(gs.best_estimator_.score(Xte, yte), 6));
+
+    // The same sweep written by hand, with a Progress reporter. `Progress` is
+    // the package's only output helper: it counts stages, optionally prints one
+    // line per tick, and reports elapsed time at the end. Everything else in
+    // the library is silent, so wrapping a long loop in it is how you keep a
+    // batch job from looking hung.
+    let alphas = list(0.01, 0.1, 1.0, 10.0, 100.0);
+    let prog = Progress("alpha sweep", len(alphas), 1);
+    let best_a = 0.0;
+    let best_s = -1.0e18;
+    let aj = 0;
+    while aj < len(alphas) {
+        let a = float(alphas[aj]);
+        let cand = make_pipeline(list(StandardScaler(),
+                                      PolynomialFeatures(2, false, false),
+                                      Ridge(a, true)));
+        cand.fit(Xtr, ytr);
+        let as_ = cand.score(Xte, yte);
+        if as_ > best_s {
+            best_s = as_;
+            best_a = a;
+        }
+        prog.tick("alpha = " + u.pad_left(u.fmt_float(a, 2), 6) + "  hold-out r2 = " + u.fmt_float(as_, 6));
+        aj += 1;
+    }
+    prog.done();
+    println("  hand-rolled best: alpha = " + u.fmt_float(best_a, 2) +
+            "  r2 = " + u.fmt_float(best_s, 6) +
+            "  (matches GridSearchCV: " + string(gs.best_params_["model__alpha"] == best_a) + ")");
 
     // ---- 3. nested CV: an estimate that the search itself cannot inflate
     let search = GridSearchCV(pipe, grid, 3, "r2", true);

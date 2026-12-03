@@ -97,9 +97,11 @@ public fn linear_predict(X, coef: list, intercept: float, has_intercept_col: boo
         let s = 0.0;
         let c = 0;
         if has_intercept_col {
+            // X carries the intercept column itself, so column 0 is the constant
+            // term and only the remaining d-1 columns are multiplied by coef[1..].
             s = coef[0];
-            while c < d {
-                s += coef[c + 1] * X.data[base + c];
+            while c < d - 1 {
+                s += coef[c + 1] * X.data[base + c + 1];
                 c += 1;
             }
         } else {

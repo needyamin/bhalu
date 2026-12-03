@@ -767,10 +767,18 @@ public class StratifiedGroupKFold {
             let g = sorted_groups[gi];
             // Objective: put the group where it lands on the SMALLEST bucket
             // (this alone guarantees every bucket fills), breaking near-ties —
-            // buckets within a few rows of each other — by class balance: the
-            // size-weighted squared deviation of the bucket's class
-            // PROPORTIONS from the global mix. The 100-row scale makes a
-            // proportion error of 0.02-0.09 cost roughly the same as 2-9 rows.
+            // buckets within a couple of rows of each other — by class balance:
+            // the size-weighted squared deviation of the bucket's class
+            // PROPORTIONS from the global mix.
+            //
+            // The class term has to stay small relative to the size term. cdev
+            // is a sum of squared proportion errors, so a bucket missing one of
+            // three classes scores ~0.11 and a badly mixed one ~0.67; weighting
+            // that by 100 made class balance worth 11-67 rows, which beat the
+            // 10-row size difference every time and piled every group into
+            // bucket 0 (fold 0 then tested the entire dataset and every other
+            // fold had an empty training set). A weight of 3 lets class balance
+            // decide only when the buckets are within about three rows.
             let best_b = 0;
             let best_dev = 1.0e18;
             b = 0;
@@ -797,7 +805,7 @@ public class StratifiedGroupKFold {
                     cdev += dv * dv;
                     ci += 1;
                 }
-                let dev = float(size_after) + 100.0 * cdev;
+                let dev = float(size_after) + 3.0 * cdev;
                 if dev < best_dev {
                     best_dev = dev;
                     best_b = b;

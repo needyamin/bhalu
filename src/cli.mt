@@ -168,14 +168,18 @@ fn cmd_catalogue() {
                               "BinaryEncoder", "FrequencyEncoder", "SimpleImputer",
                               "MissingIndicator", "KNNImputer", "IterativeImputer",
                               "PolynomialFeatures", "Binarizer", "KBinsDiscretizer",
-                              "FunctionTransformer", "OutlierClipper"),
+                              "FunctionTransformer", "OutlierClipper", "LabelBinarizer",
+                              "SMOTE"),
         "regression"    , list("LinearRegression", "PolynomialRegression", "Ridge", "Lasso",
                               "ElasticNet", "BayesianRidge", "SGDRegressor", "HuberRegressor",
                               "RANSACRegressor", "TheilSenRegressor", "QuantileRegressor",
                               "DecisionTreeRegressor", "RandomForestRegressor",
                               "ExtraTreesRegressor", "GradientBoostingRegressor",
                               "AdaBoostRegressor", "HistGradientBoostingRegressor",
-                              "KNeighborsRegressor", "SVR", "GaussianProcessRegressor"),
+                              "KNeighborsRegressor", "SVR", "GaussianProcessRegressor",
+                              "RidgeCV", "LassoCV", "ElasticNetCV", "IsotonicRegression",
+                              "PoissonRegressor", "GammaRegressor", "TweedieRegressor",
+                              "StepwiseRegressor", "MLPRegressor", "MultiOutputRegressor"),
         "classification", list("LogisticRegression", "RidgeClassifier", "Perceptron",
                               "SGDClassifier", "PassiveAggressiveClassifier",
                               "DecisionTreeClassifier", "RandomForestClassifier",
@@ -186,7 +190,7 @@ fn cmd_catalogue() {
                               "CategoricalNB", "LinearDiscriminantAnalysis",
                               "QuadraticDiscriminantAnalysis", "GaussianProcessClassifier",
                               "MultiOutputClassifier", "OneVsRestClassifier",
-                              "CalibratedClassifierCV"),
+                              "CalibratedClassifierCV", "MLPClassifier"),
         "cluster"       , list("KMeans", "MiniBatchKMeans", "KMedoids", "DBSCAN", "HDBSCAN",
                               "OPTICS", "AgglomerativeClustering", "HierarchicalClustering",
                               "SpectralClustering", "MeanShift", "AffinityPropagation",
@@ -202,11 +206,24 @@ fn cmd_catalogue() {
                               "CategoricalTransformer", "VarianceThreshold", "SelectKBest",
                               "SelectPercentile", "SelectFromModel", "RFE", "RFECV",
                               "SequentialFeatureSelector"),
+        "neighbors"     , list("NearestNeighbors", "RadiusNeighborsClassifier",
+                              "RadiusNeighborsRegressor"),
+        "forecast"      , list("ExponentialSmoothing", "ARIMA"),
         "anomaly"       , list("IsolationForest", "LocalOutlierFactor", "OneClassSVM",
                               "EllipticEnvelope", "HBOS", "COPOD", "ECOD",
-                              "MahalanobisDetector", "KNNOutlierDetector"),
+                              "MahalanobisDetector", "KNNOutlierDetector", "ZScoreDetector"),
         "pipeline"      , list("Pipeline", "FeatureUnion", "ColumnTransformer",
-                              "LambdaTransformer", "CachedTransformer")
+                              "LambdaTransformer", "CachedTransformer"),
+        "search"        , list("GridSearchCV", "RandomizedSearchCV", "HalvingGridSearchCV",
+                              "HalvingRandomSearchCV", "BayesianSearchCV"),
+        "neural"        , list("CharTokenizer", "CausalSelfAttention", "GPTBlock", "GPT"),
+        "plot"          , list("Canvas", "LinearScale", "Frame", "GG", "Report"),
+        "split"         , list("KFold", "StratifiedKFold", "RepeatedKFold", "LeaveOneOut",
+                              "LeavePOut", "GroupKFold", "TimeSeriesSplit",
+                              "GroupShuffleSplit", "StratifiedGroupKFold"),
+        "core"          , list("BaseEstimator", "BaseRegressor", "BaseClassifier",
+                              "BaseClusterer", "BaseTransformer", "BaseOutlierDetector"),
+        "utils"         , list("RandomState", "Progress")
     );
     let order = u.sort_strings(groups.keys());
     let total = 0;
@@ -233,7 +250,11 @@ fn cmd_catalogue() {
         i += 1;
     }
     println("");
-    println("total: " + string(total) + " estimators + transformers");
+    println("total: " + string(total) + " classes");
+    println("(estimators, transformers, clusterers, splitters, searches and the" +
+            " estimator bases — the full public surface, see documentation/api.md)");
+    println("module-level functions are not listed here: " +
+            "`import \"bhalu/lib\" as ml` re-exports 341 of them.");
 }
 
 // ---------------------------------------------------------------------------

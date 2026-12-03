@@ -15,7 +15,7 @@
 import "landlord/lib" as ll;
 import "src/utils" as u;
 import "src/neural" as N;
-import { GPT } from "src/neural";
+import { CharTokenizer, CausalSelfAttention, GPTBlock, GPT } from "src/neural";
 
 fn main() {
     // A small, deliberately repetitive corpus: short sentences, a handful of
@@ -34,6 +34,46 @@ fn main() {
                  "the river saw the sun . ";
 
     println("corpus: " + string(len(corpus)) + " characters");
+    println("");
+
+    // -----------------------------------------------------------------------
+    // the three pieces `GPT` is assembled from, one forward pass each
+    // -----------------------------------------------------------------------
+    // CharTokenizer: the vocabulary is exactly the characters in the corpus, in
+    // first-seen order, so the ids are stable and small enough to read.
+    let tok = CharTokenizer();
+    tok.fit(corpus);
+    let ids = tok.encode("the cat");
+    println("CharTokenizer        vocab = " + string(tok.size()) +
+            "   \"the cat\" -> " + string(ids) + " -> \"" + tok.decode(ids) + "\"");
+
+    // CausalSelfAttention: (t, d_model) in, (t, d_model) out. The mask is why
+    // position i cannot see position j > i.
+    let d_model = 12;
+    let t = 6;
+    let xrows = list();
+    let i0 = 0;
+    while i0 < t {
+        let row = list();
+        let j0 = 0;
+        while j0 < d_model {
+            row.push(0.1 * float((i0 + 1) * (j0 + 1) % 7) - 0.3);
+            j0 += 1;
+        }
+        xrows.push(row);
+        i0 += 1;
+    }
+    let x = u.from_rows(xrows, d_model);
+    let attn = CausalSelfAttention(d_model, 3, 7);
+    let a = attn.forward(x);
+    println("CausalSelfAttention  " + string(x.shape) + " -> " + string(a.shape) +
+            "   heads = " + string(attn.n_heads) + " x " + string(attn.d_head) + " wide");
+
+    // GPTBlock: pre-norm attention plus a 4x MLP, with a residual around each.
+    let block = GPTBlock(d_model, 3, 7);
+    let b = block.forward(x);
+    println("GPTBlock             " + string(x.shape) + " -> " + string(b.shape) +
+            "   (layer-norm, attention, residual, MLP, residual)");
     println("");
 
     // d_model=16, 2 heads, 1 block, 24-character context, 160 Adam steps.

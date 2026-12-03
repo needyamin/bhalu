@@ -3870,7 +3870,12 @@ public class ComplementNB extends BaseClassifier {
                 let s = self.class_log_prior_[c];
                 let j = 0;
                 while j < d {
-                    s += Xa.data[r * d + j] * self.feature_log_prob_[c * d + j];
+                    // Complement NB ranks a class by how *unlike* its
+                    // complement the sample is, so the complement log
+                    // probability enters with a minus sign. Adding it instead
+                    // ranks every class backwards — the model then predicts the
+                    // single worst label for every row. sklearn subtracts too.
+                    s -= Xa.data[r * d + j] * self.feature_log_prob_[c * d + j];
                     j += 1;
                 }
                 out.push(s);

@@ -118,9 +118,9 @@ let sweep = k_sweep(X, 2, 8, 42);
 
 | module | classes | contents |
 |---|---:|---|
-| `preprocessing` | 24 | 7 scalers, 7 encoders (incl. infrequent grouping and label binariser), 4 imputers, polynomial/binning/binariser/function wrappers |
-| `regression` | 29 | linear, ridge, ridge-CV, lasso, lasso-CV, elastic net, elastic-net-CV, isotonic, Bayesian ridge, SGD, Huber, RANSAC, Theil-Sen, quantile, Poisson/Gamma/Tweedie GLMs, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVR, Gaussian process, multi-output |
-| `classification` | 26 | logistic, ridge, perceptron, SGD, passive-aggressive, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVC, linear SVC, kernel SVM, 5 naive Bayes, LDA, QDA, GP classifier, multi-output, one-vs-rest, calibration |
+| `preprocessing` | 24 | 7 scalers, 7 encoders (incl. infrequent grouping and label binariser), 4 imputers, polynomial/binning/binariser/function wrappers, SMOTE |
+| `regression` | 30 | linear, ridge, ridge-CV, lasso, lasso-CV, elastic net, elastic-net-CV, isotonic, Bayesian ridge, SGD, Huber, RANSAC, Theil-Sen, quantile, Poisson/Gamma/Tweedie GLMs, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVR, Gaussian process, multi-output |
+| `classification` | 27 | logistic, ridge, perceptron, SGD, passive-aggressive, tree, forest, extra trees, GBM, AdaBoost, hist-GBM, k-NN, SVC, linear SVC, kernel SVM, 5 naive Bayes, LDA, QDA, GP classifier, multi-output, one-vs-rest, calibration, MLP |
 | `cluster` | 15 | k-means, mini-batch k-means, k-medoids, DBSCAN, HDBSCAN, OPTICS, agglomerative, hierarchical, spectral, mean shift, affinity propagation, BIRCH, Gaussian mixture, fuzzy c-means, bisecting k-means |
 | `neighbors` | 3 | `NearestNeighbors` queries (kneighbors, kneighbors_graph), radius-based classifier and regressor |
 | `forecast` | 2 | `ExponentialSmoothing` (simple/Holt/Holt-Winters additive), `ARIMA(p,d,q)` by Hannan-Rissanen, `select_order` grid search |
@@ -128,7 +128,7 @@ let sweep = k_sweep(X, 2, 8, 42);
 | `decomposition` | 10 | PCA, incremental PCA, kernel PCA, sparse PCA, truncated SVD, FastICA, factor analysis, NMF, random projection, feature agglomeration |
 | `feature` | 11 | interaction features, crosses, extractor, categorical transformer, variance threshold, select-k-best, select-percentile, select-from-model, RFE, RFECV, sequential selection |
 | `model_selection` | 14 | 9 splitters (incl. time-series and grouped-stratified), grid / random / halving / halving-random / Bayesian search, permutation testing |
-| `anomaly` | 10 | isolation forest, LOF, one-class SVM, elliptic envelope, HBOS, COPOD, ECOD, Mahalanobis, k-NN distance |
+| `anomaly` | 10 | isolation forest, LOF, one-class SVM, elliptic envelope, HBOS, COPOD, ECOD, Mahalanobis, k-NN distance, z-score |
 | `pipeline` | 5 | `Pipeline`, `FeatureUnion`, `ColumnTransformer`, `LambdaTransformer`, `CachedTransformer` |
 | `metrics` | — | 50+ classification, regression and clustering scores |
 | `explain` | — | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
@@ -267,7 +267,9 @@ Current state: `selftest` reports **33 passed, 0 failed**.
 
 ## Examples
 
-Six runnable scripts, in order of difficulty:
+Eighteen runnable scripts. The first six teach the framework; the next twelve
+exist so that every class and every module-level function in the package —
+178 classes and 394 functions — appears in running code at least once.
 
 | file | shows |
 |---|---|
@@ -277,11 +279,26 @@ Six runnable scripts, in order of difficulty:
 | [`examples/04_full_workflow.mt`](examples/04_full_workflow.mt) | the whole framework end to end: leak-safe pipeline, cross-validation, grid search, nested CV, learning curve, permutation importance, exact SHAP, partial dependence, save/reload, anomaly screening |
 | [`examples/05_gpt.mt`](examples/05_gpt.mt) | a character-level transformer trained from scratch — loss curve, `score`, perplexity, temperature and top-k sampling |
 | [`examples/06_plots.mt`](examples/06_plots.mt) | 18 figures from real models — EDA, confusion matrix, ROC/PR, learning curve, residuals, importance, SHAP waterfall, silhouette, scree — written to `html/plots_report.html` |
+| [`examples/07_preprocessing.mt`](examples/07_preprocessing.mt) | all 24 preprocessing classes: 7 scalers on one matrix, 7 encoders, 4 imputers on a NaN-riddled table, feature construction, `SMOTE` resampling |
+| [`examples/08_regression_zoo.mt`](examples/08_regression_zoo.mt) | all 30 regressors scored on one held-out split, plus the log-link GLMs on a positive target and `MultiOutputRegressor` on two |
+| [`examples/09_classification_zoo.mt`](examples/09_classification_zoo.mt) | all 27 classifiers: 22 on real-valued features, the 4 count-based naive Bayes variants on counts, `MultiOutputClassifier` on two labels |
+| [`examples/10_clustering_zoo.mt`](examples/10_clustering_zoo.mt) | all 15 clusterers against a known truth — clusters found, noise, silhouette, Davies-Bouldin, Calinski-Harabasz, adjusted Rand; inductive vs transductive |
+| [`examples/11_ensemble.mt`](examples/11_ensemble.mt) | all 10 combiners (bagging, voting, stacking, blending, random subspace) against a single tree, for classification and regression |
+| [`examples/12_decomposition_feature.mt`](examples/12_decomposition_feature.mt) | all 10 decomposers on rank-2 data, all 11 feature transformers, and what selection is worth when columns outnumber rows |
+| [`examples/13_model_selection.mt`](examples/13_model_selection.mt) | all 9 splitters with their fold sizes, the CV entry points, and all 5 search objects plus nested CV |
+| [`examples/14_anomaly_neighbors_forecast.mt`](examples/14_anomaly_neighbors_forecast.mt) | all 10 anomaly detectors against 10 planted outliers (and their agreement), `NearestNeighbors` and the radius estimators, exponential smoothing and ARIMA |
+| [`examples/15_metrics.mt`](examples/15_metrics.mt) | every metric on fixed predictions — classification, probability, regression, clustering — so the comparisons are the point |
+| [`examples/16_pipeline_explain_persist.mt`](examples/16_pipeline_explain_persist.mt) | all 5 pipeline objects, every explanation method (permutation, SHAP, LIME, PDP, ICE, decision boundary) plus the `explain_prediction` dispatcher, and the text model format end to end |
+| [`examples/17_numerics_layer.mt`](examples/17_numerics_layer.mt) | the arithmetic under the estimators: 9 distances plus `mahalanobis`, 5 kernels, log-domain activations, array/stat helpers, class weights, stratification, input validation, and the solvers called one at a time |
+| [`examples/18_engine_internals.mt`](examples/18_engine_internals.mt) | what the classes call: linkage and eigen-decomposition, the score functions behind `SelectKBest`, the fold builders and Bayesian machinery, probability alignment in ensembles, isolation-tree paths, COPOD/ECOD tails, `Pipeline` parameter plumbing, and the text codec |
 
 ```bash
 spid3r run examples/04_full_workflow.mt
 spid3r run examples/05_gpt.mt          # about a minute: 12-d model, 160 Adam steps
 spid3r run examples/06_plots.mt        # writes html/plots_report.html (18 figures)
+spid3r run examples/08_regression_zoo.mt   # the whole regression module in one table
+spid3r run examples/17_numerics_layer.mt   # every distance, kernel and solver, raw
+spid3r run examples/18_engine_internals.mt # the functions the classes call
 ```
 
 `neural.mt` is deliberately outside the estimator catalogue: Spid3r has no autograd, so

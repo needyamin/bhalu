@@ -2197,10 +2197,20 @@ public class IterativeImputer extends BaseTransformer {
             c += 1;
         }
         self.statistics_ = stats;
+        // Seed the working matrix with the column means before the first
+        // sweep. The regression below regresses one column on the others, so
+        // every value it reads has to be a number — starting from the raw
+        // matrix means the first `ridge_fit` call sees NaN and the solve
+        // fails. sklearn's IterativeImputer does the same initial fill.
         let work = list();
         let r2 = 0;
         while r2 < n * d {
-            work.push(Xa.data[r2]);
+            let v = Xa.data[r2];
+            if v == v {
+                work.push(v);
+            } else {
+                work.push(stats[r2 % d]);
+            }
             r2 += 1;
         }
         let max_iter = int(self._params["max_iter"]);

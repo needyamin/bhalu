@@ -23,4 +23,5 @@ target/
 # Reports written by examples/06_plots.mt and `ml plots` — regenerate, do not commit
 html/plots_report.html
 html/ml_plots.html
+html/single_line.svg
 _plot_test.*

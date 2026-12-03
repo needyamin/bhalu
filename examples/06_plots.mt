@@ -4,9 +4,9 @@
 //   spid3r run examples/06_plots.mt
 //
 // Writes `html/plots_report.html` at the package root: a self-contained page
-// (inline SVG, no scripts, no network) with sixteen figures covering
-// exploratory data analysis, classification diagnostics, regression
-// diagnostics, clustering and explainability.
+// (inline SVG, no scripts, no network) with 21 figures covering exploratory
+// data analysis, classification diagnostics, regression diagnostics,
+// clustering, explainability and the drawing primitives themselves.
 //
 // The point is not the synthetic data — it is that each figure is one call, and
 // each call takes the objects the rest of `ml` already returns: an NDArray, a
@@ -15,7 +15,7 @@
 import "landlord/lib" as ll;
 import "src/utils" as u;
 import "src/plot" as P;
-import { Report } from "src/plot";
+import { Canvas, LinearScale, Frame, GG, Report } from "src/plot";
 import { RandomState } from "src/utils";
 import { train_test_split, learning_curve } from "src/model_selection";
 import { LogisticRegression, RandomForestClassifier } from "src/classification";
@@ -211,6 +211,136 @@ fn main() {
             "One held-out sample: how each feature moved the score away from the base value.");
 
     // -----------------------------------------------------------------------
+    // 6. the primitives, when no ready-made figure fits
+    // -----------------------------------------------------------------------
+    // Every `plot_*` function above is built out of four objects: a Canvas
+    // (SVG element buffer), a LinearScale (data -> pixels), a Frame (axes,
+    // grid, titles) and a GG (a layer grammar). They are public, so a figure
+    // the package does not have is a few lines away.
+
+    // Canvas alone: raw SVG primitives.
+    let cv = Canvas(360, 240);
+    cv.rect(0.0, 0.0, 360.0, 240.0, "#ffffff");
+    let bar = 0;
+    while bar < 8 {
+        let hgt = 20.0 + 22.0 * float((bar * 7) % 5);
+        cv.rect(30.0 + 38.0 * float(bar), 210.0 - hgt, 26.0, hgt,
+                P.palette_color(bar % 6));
+        bar += 1;
+    }
+    cv.line(20.0, 210.0, 340.0, 210.0, "#1c2733", 1.2, "", 1.0);
+    cv.text(24.0, 28.0, "Canvas: eight rectangles, one axis", 12.0, "start", "#1c2733", "bold", 0.0);
+    rep.add("Drawn from primitives",
+            cv.render(),
+            "No plotting function involved: `Canvas.rect`, `Canvas.line` and `Canvas.text`.");
+
+    // Frame + LinearScale: axes and scales, with the data drawn by hand.
+    let fr = Frame(480, 320, list(-3.5, 3.5), list(-3.5, 3.5),
+                   map("title", "Frame + LinearScale", "xlab", "signal", "ylab", "correlated"));
+    fr.grid();
+    fr.axes();
+    fr.titles();
+    let kk = 0;
+    while kk < len(rows) {
+        fr.c.circle(fr.x.map(float(rows[kk][0])), fr.y.map(float(rows[kk][1])),
+                    2.6, "#4c78a8", "none", 0.0, 0.55);
+        kk += 1;
+    }
+    rep.add("Scales and axes, data by hand",
+            fr.finish(list()),
+            "`LinearScale.map` turns a data coordinate into a pixel; `Frame` draws everything else.");
+
+    // GG: the layer grammar, which is what the plot_* functions wrap.
+    let gg = GG(col0, col1);
+    gg.point(col0, col1, map("color", "#54a24b", "size", 3.0, "opacity", 0.7));
+    gg.smooth(col0, col1, map("color", "#e45756"));
+    gg.title("GG: point layer + smooth layer");
+    gg.xlab("signal");
+    gg.ylab("correlated");
+    gg.size(480, 320);
+    rep.add("Two layers, one scale computation",
+            gg.svg(),
+            "`GG` accumulates layers and computes the domains once, from all of them.");
+
+    // -----------------------------------------------------------------------
+    // 22. the helper layer: options, colours, scales, standalone SVG
+    // -----------------------------------------------------------------------
+    // Everything above is a class; below is the function layer those classes
+    // call. They are public because a report generator often wants one figure
+    // or one colour ramp without building a whole Canvas.
+    println("");
+    println("22. the helper layer underneath the classes");
+    // most helpers take a plain list, so coerce the NDArray column once
+    let col0l = P.as_floats(col0);
+    let col1l = P.as_floats(col1);
+
+    row22("opt / truthy", "opt(map, 'missing', 7) = " + string(P.opt(map("a", 1), "missing", 7)) +
+        "   truthy('') = " + string(P.truthy("")) + " (only null, false and 0 are falsy)");
+    row22("esc", P.esc("<a & b>") + "   XML-safe, before it goes into SVG");
+    row22("min2 / max2", f2(P.min2(3.5, 9.0)) + " / " + f2(P.max2(3.5, 9.0)));
+    row22("lo_of / hi_of", f2(P.lo_of(col0l)) + " / " + f2(P.hi_of(col0l)) + "   domain of the signal column");
+    row22("nice_ticks", string(P.nice_ticks(P.lo_of(col0l), P.hi_of(col0l), 5)) +
+        "   round numbers, not raw domain edges");
+    row22("fmt_axis", P.fmt_axis(2.5, 0.5) + "   decimals chosen from the tick step");
+    row22("as_floats", string(len(P.as_floats(u.from_list(col0l)))) + "   coerce anything to a float list");
+    row22("as_items", string(len(P.as_items(list(list("a", 1.0), list("b", 2.0))))) +
+        "   pairs -> items for labelled bars");
+    row22("quantile_sorted_list", f2(P.quantile_sorted_list(u.sort_floats(col0l), 0.5)) +
+        "   the median, from sorted input");
+    row22("box_stats", "keys " + u.join_keys(P.box_stats(col0l)) +
+        "   five-number summary for boxplot");
+    let of_ = P.ols_fit(col0l, col1l);
+    row22("ols_fit", "b " + f2(of_["b"]) + ", a " + f2(of_["a"]) + ", r2 " + f2(of_["r2"]) +
+        "   the 'smooth' layer; keys are a, b, r2");
+    row22("kde_list", string(len(P.kde_list(col0l, P.nice_ticks(P.lo_of(col0l), P.hi_of(col0l), 20),
+        0.5))) + " density values on the nice_ticks grid");
+
+    // colours: hex <-> rgb, ramps, and the contrast rule for text on fills
+    let ramp = list();
+    let ri = 0;
+    while ri <= 5 {
+        ramp.push(P.seq_color(float(ri) / 5.0));
+        ri += 1;
+    }
+    row22("seq_color", string(ramp) + "   0..1 -> one-hue ramp");
+    row22("div_color", P.div_color(0.0) + " / " + P.div_color(0.5) + " / " + P.div_color(1.0) +
+        "   two-hue, for signed values");
+    row22("rgb_hex / hex_rgb", P.rgb_hex(84, 162, 75) + " <-> " +
+        string(P.hex_rgb("#54a24b")));
+    row22("mix_color", P.mix_color("#000000", "#ffffff", 0.5) + "   halfway between two colours");
+    row22("ink_on", P.ink_on("#111111") + "   picks white ink on a dark fill");
+
+    // standalone SVG, without a Canvas or Report
+    let xs22 = P.nice_ticks(0.0, 10.0, 6);
+    let ys22 = list();
+    let yi22 = 0;
+    while yi22 < len(xs22) {
+        ys22.push(xs22[yi22] * xs22[yi22]);
+        yi22 += 1;
+    }
+    let line_svg = P.plot_line(xs22, ys22, map("w", 320, "h", 200, "color", "#4c78a8"));
+    let hm_svg = P.plot_heatmap(u.from_rows(list(
+        list(1.0, 2.0, 3.0), list(4.0, 5.0, 6.0), list(7.0, 8.0, 9.0)), 3),
+        map("w", 200, "h", 200));
+    row22("plot_line", string(len(line_svg)) + " chars of standalone SVG");
+    row22("plot_heatmap", string(len(hm_svg)) + " chars, 3x3 matrix");
+    row22("strip_svg", string(len(P.strip_svg(line_svg))) + " chars after stripping the wrapper");
+    println("   these three return raw <svg>, so they can go straight into any HTML" +
+            " you already have — no Canvas or Report needed.");
+
+    // validation curve: a plot function that takes score lists, not an estimator
+    let params22 = list(1.0, 3.0, 10.0, 30.0);
+    let tr22 = list(0.95, 0.93, 0.90, 0.86);
+    let te22 = list(0.70, 0.78, 0.82, 0.79);
+    let vc_svg = P.plot_validation_curve(params22, tr22, te22, map("w", 360, "h", 220));
+    row22("plot_validation_curve", string(len(vc_svg)) + " chars, 4 parameter values");
+    println("   train falls, test rises and then flattens: the classic capacity trade-off.");
+
+    // save_svg: one figure, one file
+    let one_path = P.save_svg(line_svg, "html/single_line.svg");
+    row22("save_svg", "wrote " + string(one_path));
+
+    // -----------------------------------------------------------------------
     // save
     // -----------------------------------------------------------------------
     let path = rep.save("html/plots_report.html");
@@ -218,9 +348,9 @@ fn main() {
     println("written: " + path);
     println("");
     println("sparkline of the signal feature:");
-    println("  " + P.sparkline(col0));
+    println("  " + P.sparkline(col0l));
     println("");
-    println(P.ascii_hist(col0, 10, 34));
+    println(P.ascii_hist(col0l, 10, 34));
     println("done");
 }
 
@@ -250,4 +380,18 @@ fn column_of_array(a, j: int) -> list {
         i += 1;
     }
     return out;
+}
+
+/// Labelled row for section 22.
+fn row22(label: string, value: string) {
+    println("   " + u.pad_right(label, 26) + value);
+}
+
+/// Two-decimal formatting that tolerates odd inputs.
+fn f2(v) -> string {
+    let x = float(v);
+    if x != x {
+        return "NaN";
+    }
+    return u.fmt_float(x, 2);
 }
