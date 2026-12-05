@@ -297,7 +297,7 @@ anomaly screening: 12/125 hold-out rows flagged (contamination 0.05)
 ## 5. The protocol in one page
 
 ```spid3r
-import "bhalu/lib" as ml;                                  // 299 functions
+import "bhalu/lib" as ml;                                  // every function
 import { Ridge } from "bhalu/regression";                  // classes by name
 import { StandardScaler } from "bhalu/preprocessing";
 import { Pipeline } from "bhalu/pipeline";
@@ -305,6 +305,20 @@ import "bhalu/metrics" as met;
 import "bhalu/persistence" as pers;
 
 fn main() {
+    // 0. some data — y = 3*x0 - x1 + 1, with a little wobble
+    let rows = list();
+    let ys = list();
+    let i = 0;
+    while i < 80 {
+        let a = float(i % 9) - 4.0;
+        let b = float(i % 5) * 0.5;
+        rows.push(list(a, b));
+        ys.push(3.0 * a - b + 1.0 + float(i % 3) * 0.1);
+        i += 1;
+    }
+    let X = ml.from_rows(rows, 2);
+    let y = ml.from_list(ys);
+
     // 1. validate + split
     let split = ml.train_test_split(X, y, 0.2, true, 42);
 

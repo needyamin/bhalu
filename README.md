@@ -7,10 +7,16 @@ import "bhalu/lib" as ml;
 import { Ridge } from "bhalu/regression";
 import { StandardScaler } from "bhalu/preprocessing";
 
-let sc = StandardScaler();
-let model = Ridge(0.5);
-model.fit(sc.fit_transform(Xtr), ytr);
-println(model.score(sc.transform(Xte), yte));
+fn main() {
+    let X = ml.from_rows(list(list(0.0, 1.0), list(1.0, 3.0), list(2.0, 5.0),
+                              list(3.0, 7.0), list(4.0, 9.0)), 2);
+    let y = ml.from_list(list(1.0, 3.0, 5.0, 7.0, 9.0));
+
+    let sc = StandardScaler();
+    let model = Ridge(0.5);
+    model.fit(sc.fit_transform(X), y);
+    println("r2 = " + ml.fmt_float(model.score(sc.transform(X), y), 4));
+}
 ```
 
 Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r VM with no other dependency than `landlord`.
@@ -68,7 +74,20 @@ import { train_test_split } from "bhalu/model_selection";
 import "bhalu/metrics" as met;
 
 fn main() {
-    // X: an NDArray of shape (n, d); y: an NDArray of shape (n,)
+    // y = 3*x0 - x1 + 1 over 80 rows, so the numbers below are reproducible
+    let rows = list();
+    let ys = list();
+    let i = 0;
+    while i < 80 {
+        let a = float(i % 9) - 4.0;
+        let b = float(i % 5) * 0.5;
+        rows.push(list(a, b));
+        ys.push(3.0 * a - b + 1.0);
+        i += 1;
+    }
+    let X = ml.from_rows(rows, 2);
+    let y = ml.from_list(ys);
+
     let split = train_test_split(X, y, 0.25, true, 42);
 
     let sc = StandardScaler();
@@ -86,6 +105,9 @@ fn main() {
 
 ### Classification
 
+Continues from the split above (`Xtr`, `ytr`, `Xte`), with labels instead of a
+continuous target:
+
 ```spid3r
 import { LogisticRegression, RandomForestClassifier } from "bhalu/classification";
 import { StratifiedKFold } from "bhalu/model_selection";
@@ -99,6 +121,8 @@ println(string(model.classes_));        // [0.0, 1.0, 2.0]
 ```
 
 ### Clustering
+
+Needs no target at all:
 
 ```spid3r
 import { KMeans } from "bhalu/cluster";
@@ -173,6 +197,7 @@ A pipeline is a list of `map("name", …, "est", …)` steps; the last step is t
 ```spid3r
 import { Pipeline } from "bhalu/pipeline";
 import { StandardScaler, SimpleImputer, PolynomialFeatures } from "bhalu/preprocessing";
+import { Ridge } from "bhalu/regression";
 import { cross_validate, GridSearchCV } from "bhalu/model_selection";
 
 let pipe = Pipeline(list(

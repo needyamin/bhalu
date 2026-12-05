@@ -33,6 +33,13 @@ PROTOCOL = {
 }
 
 
+def ml_version() -> str:
+    """The version the code reports — read from the source, never typed here."""
+    text = (SRC / "utils.mt").read_text(encoding="utf-8", errors="replace")
+    m = re.search(r'public const ML_VERSION: string = "([^"]+)"', text)
+    return m.group(1) if m else "0.0.0"
+
+
 def facade_names() -> set[str]:
     """Names that `ml/lib` re-exports (same rules as gen_facade)."""
     seen: dict[str, str] = {}
@@ -250,7 +257,7 @@ def main() -> int:
     w("")
     w("Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.")
     w("")
-    w(f"- `ml` version 0.1.0")
+    w(f"- `ml` version {ml_version()}")
     w(f"- {total_classes} classes (estimators, transformers, splitters, search objects, bases)")
     w(f"- {total_fns} module-level functions, "
       f"{len(facade)} of them re-exported by `ml/lib`")

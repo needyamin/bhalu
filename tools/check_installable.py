@@ -73,6 +73,18 @@ def package_name() -> str:
     return m.group(1)
 
 
+def declared_version() -> str:
+    text = (ROOT / "spider.toml").read_text(encoding="utf-8", errors="replace")
+    m = re.search(r'^\s*version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    return m.group(1) if m else ""
+
+
+def code_version() -> str:
+    text = (SRC / "utils.mt").read_text(encoding="utf-8", errors="replace")
+    m = re.search(r'public const ML_VERSION: string = "([^"]+)"', text)
+    return m.group(1) if m else ""
+
+
 def scan_prefixed_imports() -> list:
     """Imports that only resolve from the repository, not from vendor/."""
     bad = []
@@ -100,6 +112,17 @@ def main(argv) -> int:
         print("        write them relative to the file instead: import \"utils\" as u;")
         return 1
     print("  ok    no 'src/'-prefixed imports in src/")
+
+    # 1b. the banner and `ml version` must not disagree with the manifest
+    declared, code = declared_version(), code_version()
+    if not declared or not code:
+        print("  FAIL  could not read a version from spider.toml or src/utils.mt")
+        return 1
+    if declared != code:
+        print(f"  FAIL  spider.toml says {declared} but ML_VERSION says {code};")
+        print("        `ml version` would print the wrong number")
+        return 1
+    print(f"  ok    ML_VERSION matches spider.toml ({declared})")
 
     # 2. the real proof: build the flattened layout and run against it
     tmp = Path(tempfile.mkdtemp(prefix="bhalu-install-"))

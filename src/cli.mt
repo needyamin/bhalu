@@ -254,7 +254,8 @@ fn cmd_catalogue() {
     println("(estimators, transformers, clusterers, splitters, searches and the" +
             " estimator bases — the full public surface, see documentation/api.md)");
     println("module-level functions are not listed here: " +
-            "`import \"bhalu/lib\" as ml` re-exports 341 of them.");
+            "`import \"bhalu/lib\" as ml` re-exports them, and " +
+            "`documentation/api.md` is the full list.");
 }
 
 // ---------------------------------------------------------------------------

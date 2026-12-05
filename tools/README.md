@@ -1,7 +1,7 @@
 # `tools/` — build and verification scripts
 
 Python 3, standard library only. No install step, no dependencies, no virtualenv.
-All six are run from the package root.
+All seven are run from the package root.
 
 | script | writes | run it when |
 |---|---|---|
@@ -10,6 +10,7 @@ All six are run from the package root.
 | `gen_doc_html.py` | `html/doc.html` | after either of the above, or after `benchmarks/results.md` changes |
 | `run_tests.py` | nothing (runs the suites) | before every commit |
 | `check_installable.py` | nothing (builds a temp vendor/ layout) | before every publish |
+| `check_docs.py` | nothing (runs the README/quickstart programs) | after editing a `spid3r` block in the docs |
 | `vendor_check.py` | `vendor/landlord.manifest.json` (stamp only) | in CI, and whenever landlord ships a release |
 
 ```bash
@@ -18,6 +19,7 @@ python tools/gen_docs.py
 python tools/gen_doc_html.py
 python tools/run_tests.py
 python tools/check_installable.py
+python tools/check_docs.py
 python tools/vendor_check.py verify
 ```
 
@@ -58,6 +60,25 @@ python tools/run_tests.py reg pipe     # substring filters on the suite name
 It shells out to `spid3r run` for each `tests/test_*.mt`, reports pass/fail and
 elapsed time per suite, and exits non-zero if any suite fails — which is what CI
 should key on.
+
+## `check_docs.py`
+
+A fenced `spid3r` block that has both `import` and `fn main` reads as a program
+the reader is meant to save and run. This runs exactly those blocks — in the
+flattened `vendor/<pkg>/` layout, so the imports resolve the way they do after
+`spkg install` — and fails on the first one that does not compile.
+
+Narrative fragments are skipped by design: they are excerpts of an example that
+already runs in `examples/`.
+
+```bash
+python tools/check_docs.py         # exit 0 if every program block runs
+python tools/check_docs.py -v      # keep the temp dir, echo each program's output
+```
+
+It caught two real defects the day it was written: the quickstart's "protocol in
+one page" program never defined `X`/`y`, and the README's regression block called
+`ll.from_list`, which landlord does not export.
 
 ## `check_installable.py`
 
