@@ -18,7 +18,7 @@
 import "landlord/lib" as ll;
 import { NDArray } from "landlord/core";
 
-public const ML_VERSION: string = "0.4.0";
+public const ML_VERSION: string = "0.4.1";
 public const SERIAL_FORMAT: string = "spid3r-ml";
 public const SERIAL_VERSION: int = 1;
 public const EPS: float = 1.0e-12;

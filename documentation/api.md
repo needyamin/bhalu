@@ -2,7 +2,7 @@
 
 Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
-- `ml` version 0.4.0
+- `ml` version 0.4.1
 - 178 classes (estimators, transformers, splitters, search objects, bases)
 - 400 module-level functions, 346 of them re-exported by `ml/lib`
 

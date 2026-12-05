@@ -510,8 +510,9 @@ See [limitations](documentation/limitations.md) for the full list, including the
 
 ## Versioning
 
-`ml 0.4.0` — requires `spid3r >= 1.5.5` and `landlord ^0.6.0`.
+`ml 0.4.1` — requires `spid3r >= 1.5.5` and `landlord ^0.6.0`.
 
+- **0.4.1** — error-message patch. A frame column holding text no longer recommends `OrdinalEncoder` / `OneHotEncoder` (both are float-only, so the advice looped); it now says features are float-only and points at the new *Categorical text* recipe. A pair-style step list (`[["scale", est]]`) names the expected `map("name", …, "est", …)` shape instead of leaking `unknown method 'has' on list`. No numeric behaviour changed.
 - **0.4.0** — feature names end to end. `get_feature_names_out()` derives from
   the frame instead of synthesising `x0 …`, and a `Pipeline` hands its first
   step the caller's object so a `ColumnTransformer` at position 0 can resolve
