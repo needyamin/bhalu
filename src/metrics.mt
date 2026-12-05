@@ -212,7 +212,8 @@ public fn specificity_score(y_true, y_pred, pos_label: float = 1.0) -> float {
 // ---------------------------------------------------------------------------
 
 /// Precision with sklearn-compatible averaging.
-/// `average` is "binary", "micro", "macro" or "weighted".
+/// `average` is "binary", "micro", "macro", "weighted" or "samples"; the
+/// last one needs a 2-D binary indicator matrix (samples x labels).
 public fn precision_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0) -> float {
     return prf_score("precision_score", y_true, y_pred, average, pos_label, 1.0);
 }
@@ -232,22 +233,105 @@ public fn fbeta_score(y_true, y_pred, beta: float = 1.0, average: string = "bina
     return prf_score("fbeta_score", y_true, y_pred, average, pos_label, beta);
 }
 
+/// True when `y` is a 2-D binary indicator matrix rather than a 1-D label
+/// vector. A (n, 1) NDArray keeps the historical single-label path; wider
+/// arrays and nested row lists use the multilabel path.
+fn is_indicator(y) -> bool {
+    if ll.is_array(y) {
+        if len(y.shape) == 1 {
+            return false;
+        }
+        if len(y.shape) == 2 and y.shape[1] == 1 {
+            return false;
+        }
+        return true;
+    }
+    if type_of(y) == "list" {
+        return core.is_row_list(y);
+    }
+    return false;
+}
+
+/// Convert to a validated 2-D indicator matrix, with a clear message for
+/// ragged row lists and empty / wrong-shaped input.
+fn indicator_matrix(who: string, y) {
+    if type_of(y) == "list" {
+        if len(y) == 0 {
+            throw who + ": empty indicator matrix";
+        }
+        let w = len(y[0]);
+        let i = 1;
+        while i < len(y) {
+            if type_of(y[i]) != "list" {
+                throw who + ": expected a 2-D indicator matrix (list of equal-length rows)";
+            }
+            if len(y[i]) != w {
+                throw who + ": ragged indicator matrix (row 0 has " + string(w) +
+                      " columns, row " + string(i) + " has " + string(len(y[i])) + ")";
+            }
+            i += 1;
+        }
+    }
+    let a = core.to_2d(y, who);
+    if a.shape[0] == 0 or a.shape[1] == 0 {
+        throw who + ": indicator matrix must be non-empty";
+    }
+    return a;
+}
+
+/// Shared entry point for the 1-D and 2-D paths of precision / recall / F.
+fn prf_pair(who: string, y_true, y_pred) -> map {
+    let t2 = is_indicator(y_true);
+    let p2 = is_indicator(y_pred);
+    if t2 != p2 {
+        throw who + ": y_true and y_pred must both be 1-D label vectors or both be 2-D indicator matrices";
+    }
+    if t2 {
+        let A = indicator_matrix(who + ": y_true", y_true);
+        let B = indicator_matrix(who + ": y_pred", y_pred);
+        if A.shape[0] != B.shape[0] or A.shape[1] != B.shape[1] {
+            throw who + ": shape mismatch — y_true is " + ll.shape_str(A.shape) +
+                  ", y_pred is " + ll.shape_str(B.shape);
+        }
+        return map("matrix", true, "A", A, "B", B);
+    }
+    return map("matrix", false, "counts", per_class_counts(y_true, y_pred));
+}
+
 fn prf_score(who: string, y_true, y_pred, average: string, pos_label: float, beta: float) -> float {
-    let counts = per_class_counts(y_true, y_pred);
+    // `who` selects the sufficient statistic; all three public functions were
+    // previously identical (each returned F1). Keep `beta` for fbeta_score.
+    let kind = "fbeta";
+    if who == "precision_score" {
+        kind = "precision";
+    }
+    if who == "recall_score" {
+        kind = "recall";
+    }
+    let b2 = beta * beta;
+    let pair = prf_pair(who, y_true, y_pred);
+
+    if pair["matrix"] {
+        return prf_matrix_score(who, pair["A"], pair["B"], average, b2, kind);
+    }
+    if average == "samples" {
+        throw who + ": average='samples' requires a 2-D binary indicator matrix";
+    }
+
+    let counts = pair["counts"];
     let labels = counts["labels"];
     let tp = counts["tp"];
     let fp = counts["fp"];
     let fn_ = counts["fn"];
     let support = counts["support"];
     let k = len(labels);
-    let b2 = beta * beta;
 
     if average == "binary" {
         let target = pos_label;
         let c = 0;
         while c < k {
             if labels[c] == target {
-                return fbeta_of(tp[c], fp[c], fn_[c], b2, who);
+                return prf_of(tp[c], fp[c], fn_[c], b2, kind);
             }
             c += 1;
         }
@@ -264,7 +348,7 @@ fn prf_score(who: string, y_true, y_pred, average: string, pos_label: float, bet
             sfn += fn_[c];
             c += 1;
         }
-        return fbeta_of(stp, sfp, sfn, b2, who);
+        return prf_of(stp, sfp, sfn, b2, kind);
     }
     if average == "macro" {
         let s = 0.0;
@@ -272,7 +356,7 @@ fn prf_score(who: string, y_true, y_pred, average: string, pos_label: float, bet
         let c = 0;
         while c < k {
             if support[c] > 0.0 {
-                s += fbeta_of(tp[c], fp[c], fn_[c], b2, who);
+                s += prf_of(tp[c], fp[c], fn_[c], b2, kind);
                 used += 1;
             }
             c += 1;
@@ -284,14 +368,122 @@ fn prf_score(who: string, y_true, y_pred, average: string, pos_label: float, bet
         let total = 0.0;
         let c = 0;
         while c < k {
-            s += support[c] * fbeta_of(tp[c], fp[c], fn_[c], b2, who);
+            s += support[c] * prf_of(tp[c], fp[c], fn_[c], b2, kind);
             total += support[c];
             c += 1;
         }
         return u.safe_div(s, total);
     }
-    throw who + ": unknown average '" + average + "' (use binary/micro/macro/weighted)";
+    throw who + ": unknown average '" + average + "' (use binary/micro/macro/weighted/samples)";
     return 0.0;
+}
+
+/// Multilabel indicator averaging. Columns are labels, rows are samples:
+/// macro/weighted pool per column, samples pools per row, and micro pools
+/// every cell. Zero-division is 0, matching sklearn's zero_division=0.
+fn prf_matrix_score(who: string, A, B, average: string, b2: float, kind: string) -> float {
+    let n = A.shape[0];
+    let d = A.shape[1];
+
+    if average == "binary" {
+        throw who + ": average='binary' is not valid for a 2-D indicator matrix (use micro, macro, weighted or samples)";
+    }
+    if average != "micro" and average != "macro" and average != "weighted" and average != "samples" {
+        throw who + ": unknown average '" + average + "' (use binary/micro/macro/weighted/samples)";
+    }
+
+    let col_tp = list();
+    let col_pred = list();
+    let col_true = list();
+    let row_tp = list();
+    let row_pred = list();
+    let row_true = list();
+    let c = 0;
+    while c < d {
+        col_tp.push(0.0);
+        col_pred.push(0.0);
+        col_true.push(0.0);
+        c += 1;
+    }
+    let r = 0;
+    while r < n {
+        row_tp.push(0.0);
+        row_pred.push(0.0);
+        row_true.push(0.0);
+        r += 1;
+    }
+    let all_tp = 0.0;
+    let all_pred = 0.0;
+    let all_true = 0.0;
+    r = 0;
+    while r < n {
+        c = 0;
+        while c < d {
+            let a = A.data[r * d + c] != 0.0;
+            let b = B.data[r * d + c] != 0.0;
+            if a and b {
+                col_tp[c] += 1.0;
+                row_tp[r] += 1.0;
+                all_tp += 1.0;
+            }
+            if b {
+                col_pred[c] += 1.0;
+                row_pred[r] += 1.0;
+                all_pred += 1.0;
+            }
+            if a {
+                col_true[c] += 1.0;
+                row_true[r] += 1.0;
+                all_true += 1.0;
+            }
+            c += 1;
+        }
+        r += 1;
+    }
+
+    if average == "micro" {
+        return prf_of(all_tp, all_pred - all_tp, all_true - all_tp, b2, kind);
+    }
+    if average == "samples" {
+        let s = 0.0;
+        r = 0;
+        while r < n {
+            s += prf_of(row_tp[r], row_pred[r] - row_tp[r], row_true[r] - row_tp[r], b2, kind);
+            r += 1;
+        }
+        return u.safe_div(s, float(n));
+    }
+    // macro: mean over every column, including zero-support columns (0).
+    // weighted: support = number of true labels in the column.
+    let s = 0.0;
+    let total = 0.0;
+    c = 0;
+    while c < d {
+        let score = prf_of(col_tp[c], col_pred[c] - col_tp[c], col_true[c] - col_tp[c], b2, kind);
+        if average == "macro" {
+            s += score;
+        } else {
+            s += col_true[c] * score;
+            total += col_true[c];
+        }
+        c += 1;
+    }
+    if average == "macro" {
+        return u.safe_div(s, float(d));
+    }
+    return u.safe_div(s, total);
+}
+
+/// Select precision, recall or F-beta from one set of sufficient statistics.
+/// u.safe_div gives 0 on a 0/0 division, i.e. sklearn zero_division=0.
+fn prf_of(tp: float, fp: float, fn_: float, b2: float, kind: string) -> float {
+    if kind == "precision" {
+        return u.safe_div(tp, tp + fp);
+    }
+    if kind == "recall" {
+        return u.safe_div(tp, tp + fn_);
+    }
+    return fbeta_of(tp, fp, fn_, b2, kind);
 }
 
 fn fbeta_of(tp: float, fp: float, fn_: float, b2: float, who: string) -> float {
@@ -1829,9 +2021,31 @@ public fn calibration_curve(y_true, y_prob, n_bins: int = 5, strategy: string = 
 }
 
 /// Fraction of labels that differ. For single-label classification this is
-/// `1 - accuracy_score`; it is also the multilabel form (pass label lists, one
-/// entry per sample per output, or call it per output like sklearn does).
+/// `1 - accuracy_score`; for a 2-D indicator matrix it is the fraction of
+/// differing cells over all samples x labels (sklearn's multilabel form).
 public fn hamming_loss(y_true, y_pred) -> float {
+    let t2 = is_indicator(y_true);
+    let p2 = is_indicator(y_pred);
+    if t2 != p2 {
+        throw "hamming_loss: y_true and y_pred must both be 1-D label vectors or both be 2-D indicator matrices";
+    }
+    if t2 {
+        let A = indicator_matrix("hamming_loss: y_true", y_true);
+        let B = indicator_matrix("hamming_loss: y_pred", y_pred);
+        if A.shape[0] != B.shape[0] or A.shape[1] != B.shape[1] {
+            throw "hamming_loss: shape mismatch — y_true is " + ll.shape_str(A.shape) +
+                  ", y_pred is " + ll.shape_str(B.shape);
+        }
+        let wrong = 0;
+        let i = 0;
+        while i < A.shape[0] * A.shape[1] {
+            if A.data[i] != B.data[i] {
+                wrong += 1;
+            }
+            i += 1;
+        }
+        return u.safe_div(float(wrong), float(A.shape[0] * A.shape[1]));
+    }
     let p = label_pair("hamming_loss", y_true, y_pred);
     let a = p["a"];
     let b = p["b"];

@@ -1,4 +1,11 @@
 import "src/metrics" as M;
+
+fn near(got: float, want: float, msg: string) {
+    if abs(got - want) > 1.0e-12 {
+        throw "FAIL: " + msg + " (got " + string(got) + ", want " + string(want) + ")";
+    }
+}
+
 fn main() {
     let yt = list(0.0, 1.0, 1.0, 0.0, 1.0, 0.0);
     let yp = list(0.0, 1.0, 0.0, 0.0, 1.0, 1.0);
@@ -41,4 +48,42 @@ fn main() {
     println("vm=" + string(M.v_measure_score(lab, list(0.0,0.0,1.0,1.0,1.0,1.0))));
     let S = list(list(0.7,0.3), list(0.2,0.8), list(0.6,0.4), list(0.9,0.1));
     println("topk=" + string(M.top_k_accuracy_score(list(0.0,1.0,0.0,0.0), S, 1)));
+
+    // --- multi-label (2-D binary indicator) averaging ---------------------
+    // Expectations computed with NumPy from the raw confusion counts:
+    // micro pools every cell, macro averages columns, samples averages rows.
+    let Yt = list(list(1.0,0.0,1.0), list(0.0,1.0,0.0),
+                  list(1.0,1.0,0.0), list(0.0,0.0,1.0));
+    let Yp = list(list(1.0,0.0,0.0), list(0.0,1.0,0.0),
+                  list(1.0,0.0,0.0), list(0.0,0.0,1.0));
+    near(M.precision_score(Yt, Yp, "micro"), 1.0, "micro precision");
+    near(M.recall_score(Yt, Yp, "micro"), 2.0 / 3.0, "micro recall");
+    near(M.f1_score(Yt, Yp, "micro"), 0.8, "micro f1");
+    near(M.precision_score(Yt, Yp, "macro"), 1.0, "macro precision");
+    near(M.recall_score(Yt, Yp, "macro"), 2.0 / 3.0, "macro recall");
+    near(M.f1_score(Yt, Yp, "macro"), 7.0 / 9.0, "macro f1");
+    near(M.precision_score(Yt, Yp, "samples"), 1.0, "samples precision");
+    near(M.recall_score(Yt, Yp, "samples"), 0.75, "samples recall");
+    near(M.f1_score(Yt, Yp, "samples"), 5.0 / 6.0, "samples f1");
+    near(M.hamming_loss(Yt, Yp), 1.0 / 6.0, "multilabel hamming");
+    near(M.multioutput_accuracy_score(Yt, Yp), 5.0 / 6.0, "multioutput accuracy");
+
+    // single-label precision and recall must differ when TP/FP/FN differ
+    near(M.precision_score(list(1.0,1.0,0.0,0.0), list(1.0,1.0,1.0,1.0)), 0.5, "1d precision");
+    near(M.recall_score(list(1.0,1.0,0.0,0.0), list(1.0,1.0,1.0,1.0)), 1.0, "1d recall");
+    near(M.f1_score(list(1.0,1.0,0.0,0.0), list(1.0,1.0,1.0,1.0)), 2.0 / 3.0, "1d f1");
+
+    // explicit, informative errors
+    let threw_bad_avg = false;
+    try { M.f1_score(Yt, Yp, "bogus"); } catch (e) { threw_bad_avg = true; }
+    if not threw_bad_avg { throw "FAIL: unknown average should throw"; }
+    let threw_ragged = false;
+    try {
+        M.f1_score(list(list(1.0,0.0), list(0.0)), list(list(1.0,0.0), list(0.0,1.0)), "macro");
+    } catch (e) { threw_ragged = true; }
+    if not threw_ragged { throw "FAIL: ragged indicator should throw"; }
+    let threw_binary = false;
+    try { M.f1_score(Yt, Yp, "binary"); } catch (e) { threw_binary = true; }
+    if not threw_binary { throw "FAIL: binary average on 2-D should throw"; }
+    println("multilabel metrics OK");
 }
