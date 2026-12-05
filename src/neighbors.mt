@@ -28,6 +28,7 @@ public class NearestNeighbors extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("NearestNeighbors.fit", X);
         self.X_train_ = Xa;
         self.n_features_in_ = Xa.shape[1];
@@ -184,6 +185,7 @@ public class RadiusNeighborsClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RadiusNeighborsClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -320,6 +322,7 @@ public class RadiusNeighborsRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RadiusNeighborsRegressor.fit", X, y);
         let Xa = d0["X"];
         let radius = float(self._params["radius"]);

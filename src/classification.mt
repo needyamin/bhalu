@@ -128,6 +128,7 @@ public class LogisticRegression extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("LogisticRegression.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -573,6 +574,7 @@ public class RidgeClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RidgeClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -746,6 +748,7 @@ public class Perceptron extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("Perceptron.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -906,6 +909,7 @@ public class SGDClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("SGDClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1155,6 +1159,7 @@ public class PassiveAggressiveClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("PassiveAggressiveClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1330,6 +1335,7 @@ public class DecisionTreeClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("DecisionTreeClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1510,25 +1516,32 @@ public class RandomForestClassifier extends BaseClassifier {
     public let estimators_: list;
     public let feature_importances_: list;
 
-    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "gini", class_weight = null, random_state = null) {
+    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "gini", class_weight = null, random_state = null, warm_start: bool = false) {
         self._init_clf("RandomForestClassifier");
         self._params = map(
             "n_estimators", n_estimators, "max_depth", max_depth,
             "min_samples_split", min_samples_split, "min_samples_leaf", min_samples_leaf,
             "max_features", max_features, "bootstrap", bootstrap,
             "criterion", criterion, "class_weight", class_weight,
-            "random_state", random_state
+            "random_state", random_state, "warm_start", warm_start
         );
         self.estimators_ = list();
         self.feature_importances_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RandomForestClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         self._set_classes(ya);
         let k = self.n_classes_;
         let yv = list_of(ya);
@@ -1542,7 +1555,7 @@ public class RandomForestClassifier extends BaseClassifier {
             w.push(sw[i] * cw[yi[i]]);
             i += 1;
         }
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let p = clf_tree_params(self._params);
         let fk = resolve_max_feat(self._params["max_features"], d);
         let arenas = list();
@@ -1552,7 +1565,15 @@ public class RandomForestClassifier extends BaseClassifier {
             importances.push(0.0);
             c0 += 1;
         }
-        let t = 0;
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+        }
+        let t = start;
         while t < int(self._params["n_estimators"]) {
             let rows = list();
             let ww = list();
@@ -1582,6 +1603,13 @@ public class RandomForestClassifier extends BaseClassifier {
             }
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c2 = 0;
         while c2 < d {
@@ -1656,24 +1684,32 @@ public class ExtraTreesClassifier extends BaseClassifier {
     public let estimators_: list;
     public let feature_importances_: list;
 
-    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, class_weight = null, random_state = null) {
+    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, class_weight = null, random_state = null, warm_start: bool = false) {
         self._init_clf("ExtraTreesClassifier");
         self._params = map(
             "n_estimators", n_estimators, "max_depth", max_depth,
             "min_samples_split", min_samples_split, "min_samples_leaf", min_samples_leaf,
             "max_features", max_features, "bootstrap", bootstrap,
-            "class_weight", class_weight, "random_state", random_state
+            "class_weight", class_weight, "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.feature_importances_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("ExtraTreesClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         self._set_classes(ya);
         let k = self.n_classes_;
         let yv = list_of(ya);
@@ -1687,7 +1723,7 @@ public class ExtraTreesClassifier extends BaseClassifier {
             w.push(sw[i] * cw[yi[i]]);
             i += 1;
         }
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let p = clf_tree_params(self._params);
         p["splitter"] = "random";
         let fk = resolve_max_feat(self._params["max_features"], d);
@@ -1698,7 +1734,15 @@ public class ExtraTreesClassifier extends BaseClassifier {
             importances.push(0.0);
             c0 += 1;
         }
-        let t = 0;
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+        }
+        let t = start;
         while t < int(self._params["n_estimators"]) {
             let rows = list();
             let ww = list();
@@ -1728,6 +1772,13 @@ public class ExtraTreesClassifier extends BaseClassifier {
             }
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c2 = 0;
         while c2 < d {
@@ -1808,26 +1859,34 @@ public class GradientBoostingClassifier extends BaseClassifier {
     public let feature_importances_: list;
     public let train_loss_: list;
 
-    fn new(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, random_state = null) {
+    fn new(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, random_state = null, warm_start: bool = false) {
         self._init_clf("GradientBoostingClassifier");
         self._params = map(
             "n_estimators", n_estimators, "learning_rate", learning_rate,
             "max_depth", max_depth, "min_samples_split", min_samples_split,
             "min_samples_leaf", min_samples_leaf, "subsample", subsample,
-            "max_features", max_features, "random_state", random_state
+            "max_features", max_features, "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.init_scores_ = list();
         self.feature_importances_ = list();
         self.train_loss_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GradientBoostingClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         self._set_classes(ya);
         let k = self.n_classes_;
         if k < 2 {
@@ -1837,7 +1896,7 @@ public class GradientBoostingClassifier extends BaseClassifier {
         let idxmap = u.build_class_index(self.classes_);
         let yi = class_indices(yv, idxmap);
         let w = core.weights_or_ones("GradientBoostingClassifier.fit", sample_weight, n);
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let lr = float(self._params["learning_rate"]);
         let sub = float(self._params["subsample"]);
         let p = map(
@@ -1878,12 +1937,33 @@ public class GradientBoostingClassifier extends BaseClassifier {
             init.push(ln(pr));
             c0 += 1;
         }
+        if warm {
+            init = self.init_scores_;
+        }
         self.init_scores_ = init;
         let scores = list();
         let r0 = 0;
         while r0 < n * k {
             scores.push(init[r0 % k]);
             r0 += 1;
+        }
+        if warm {
+            // replay the kept rounds so residuals continue where they stopped
+            let rr = 0;
+            while rr < len(self.estimators_) {
+                let old_round = self.estimators_[rr];
+                let q = 0;
+                while q < n {
+                    let c6 = 0;
+                    while c6 < k {
+                        let ar = old_round[c6];
+                        scores[q * k + c6] += lr * ar["val"][tr.tree_apply_row(ar, u.row_list(Xa, q, d))];
+                        c6 += 1;
+                    }
+                    q += 1;
+                }
+                rr += 1;
+            }
         }
         let arenas = list();
         let importances = list();
@@ -1893,13 +1973,26 @@ public class GradientBoostingClassifier extends BaseClassifier {
             c0 += 1;
         }
         let losses = list();
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+            let l0 = 0;
+            while l0 < len(self.train_loss_) {
+                losses.push(self.train_loss_[l0]);
+                l0 += 1;
+            }
+        }
         let all_rows = list();
         i = 0;
         while i < n {
             all_rows.push(i);
             i += 1;
         }
-        let t = 0;
+        let t = start;
         let ntrees = int(self._params["n_estimators"]);
         while t < ntrees {
             // probabilities from the current scores
@@ -2004,6 +2097,13 @@ public class GradientBoostingClassifier extends BaseClassifier {
             losses.push(multiclass_logloss(yi, scores, k, n, w));
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c5 = 0;
         while c5 < d {
@@ -2111,6 +2211,7 @@ public class AdaBoostClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("AdaBoostClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -2300,6 +2401,7 @@ public class HistGradientBoostingClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("HistGradientBoostingClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -2640,6 +2742,7 @@ public class KNeighborsClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("KNeighborsClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -2767,6 +2870,7 @@ public class SVC extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("SVC.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3046,6 +3150,7 @@ public class LinearSVC extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("LinearSVC.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3225,6 +3330,7 @@ public class KernelSVM extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let m = new SVC(
             float(self._params["C"]), self._params["kernel"],
             int(self._params["degree"]), self._params["gamma"],
@@ -3277,6 +3383,7 @@ public class GaussianNB extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GaussianNB.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3472,6 +3579,7 @@ public class MultinomialNB extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("MultinomialNB.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3608,6 +3716,7 @@ public class BernoulliNB extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("BernoulliNB.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3748,6 +3857,7 @@ public class ComplementNB extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("ComplementNB.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3914,6 +4024,7 @@ public class CategoricalNB extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("CategoricalNB.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -4095,6 +4206,7 @@ public class LinearDiscriminantAnalysis extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("LinearDiscriminantAnalysis.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -4303,6 +4415,7 @@ public class QuadraticDiscriminantAnalysis extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("QuadraticDiscriminantAnalysis.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -4513,6 +4626,7 @@ public class GaussianProcessClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GaussianProcessClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -4789,6 +4903,7 @@ public class MultiOutputClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MultiOutputClassifier.fit", X);
         if y == null {
             throw "MultiOutputClassifier.fit: y is required";
@@ -4909,6 +5024,7 @@ public class OneVsRestClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("OneVsRestClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -5016,6 +5132,7 @@ public class CalibratedClassifierCV extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("CalibratedClassifierCV.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -5393,6 +5510,7 @@ public class MLPClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("MLPClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];

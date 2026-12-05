@@ -346,6 +346,7 @@ public class Pipeline extends BaseEstimator {
     /// With `y == null` the pipeline is treated as a pure transformer chain and
     /// the last step is fitted with `fit_transform`.
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = pipe_check_X("Pipeline.fit", X);
         check_steps(self.steps, "Pipeline.fit");
         let n = len(self.steps);
@@ -731,6 +732,7 @@ public class FeatureUnion extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = pipe_check_X("FeatureUnion.fit", X);
         check_steps(self.transformers, "FeatureUnion.fit");
         let i = 0;
@@ -970,6 +972,7 @@ public class ColumnTransformer extends BaseTransformer {
     /// names are used — so a frame flows through with its names attached and
     /// string selectors resolve without the caller naming anything.
     public fn fit(self, X, y = null, feature_names = null) {
+        core.note_feature_names(self, X);
         if feature_names == null {
             feature_names = core.feature_names_from(X);
         }
@@ -1235,6 +1238,7 @@ public class LambdaTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("LambdaTransformer.fit", X);
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -1307,6 +1311,7 @@ public class CachedTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("CachedTransformer.fit", X);
         self.transformer.fit(Xa, y);
         self.n_features_in_ = Xa.shape[1];

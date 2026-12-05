@@ -34,6 +34,7 @@ public class StandardScaler extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("StandardScaler.fit", X);
         let with_mean = self._params["with_mean"];
         let with_std = self._params["with_std"];
@@ -164,6 +165,7 @@ public class MinMaxScaler extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MinMaxScaler.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -275,6 +277,7 @@ public class RobustScaler extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("RobustScaler.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -384,6 +387,7 @@ public class MaxAbsScaler extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MaxAbsScaler.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -469,6 +473,7 @@ public class Normalizer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("Normalizer.fit", X);
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -540,6 +545,7 @@ public class QuantileTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("QuantileTransformer.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -661,6 +667,7 @@ public class PowerTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("PowerTransformer.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -986,6 +993,7 @@ public class OneHotEncoder extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("OneHotEncoder.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1275,6 +1283,7 @@ public class OrdinalEncoder extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("OrdinalEncoder.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1397,6 +1406,7 @@ public class TargetEncoder extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("TargetEncoder.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1583,6 +1593,7 @@ public class BinaryEncoder extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("BinaryEncoder.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1670,6 +1681,7 @@ public class FrequencyEncoder extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FrequencyEncoder.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1751,6 +1763,7 @@ public class SimpleImputer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.to_2d(X, "SimpleImputer.fit");
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1934,6 +1947,7 @@ public class MissingIndicator extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.to_2d(X, "MissingIndicator.fit");
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2000,6 +2014,7 @@ public class KNNImputer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.to_2d(X, "KNNImputer.fit");
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2168,6 +2183,7 @@ public class IterativeImputer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.to_2d(X, "IterativeImputer.fit");
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2486,6 +2502,7 @@ public class PolynomialFeatures extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("PolynomialFeatures.fit", X);
         let d = Xa.shape[1];
         let degree = int(self._params["degree"]);
@@ -2620,6 +2637,7 @@ public class Binarizer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("Binarizer.fit", X);
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -2661,6 +2679,7 @@ public class KBinsDiscretizer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("KBinsDiscretizer.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2837,6 +2856,7 @@ public class FunctionTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FunctionTransformer.fit", X);
         self.n_features_in_ = Xa.shape[1];
         self._fitted = true;
@@ -2888,6 +2908,7 @@ public class OutlierClipper extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("OutlierClipper.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];

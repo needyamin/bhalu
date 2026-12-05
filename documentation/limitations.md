@@ -275,9 +275,11 @@ files cannot be loaded.
 
 - **Feature names are metadata, not a column type.** `ColumnTransformer` accepts
   an optional `feature_names` argument and resolves string selectors by exact
-  match; every other estimator stays purely positional. There is no global
-  `feature_names_in_` on arbitrary estimators, no slice/glob/callable selectors,
-  and no `verbose_feature_names_out` switch.
+  match; every other estimator stays purely positional. Every estimator fitted
+  from a `DataFrame` now records `feature_names_in_`, which the importance
+  helpers use by default, but the model itself still trains on positional
+  columns (names never become a distinct type). There are no slice/glob/callable
+  selectors and no `verbose_feature_names_out` switch.
 - **Monotone constraints are tree-regressor only.** `DecisionTreeRegressor`
   enforces them exactly (split filter + bounds clipping). Ensembles and
   boosting build on residuals where per-tree constraints do not compose into a
@@ -348,8 +350,8 @@ its name suggests.
 | Missing | Consequence |
 |---|---|
 | Sparse matrices | dense only; a one-hot encoding of a high-cardinality column becomes a very large dense matrix |
-| Named columns beyond `ColumnTransformer` | a landlord `DataFrame` is accepted by every estimator and pipeline (`core.to_2d` builds the matrix from it, in `col_names` order, rejecting non-numeric columns by name), and `ColumnTransformer` takes its `feature_names_in_` from the frame so string selectors resolve without being told the names. But the names are not *stored* on arbitrary fitted models: `feature_importance` and `permutation_importance` still take `feature_names=` |
-| `warm_start` | refitting always starts from scratch (except `IncrementalPCA` and the SGD family, which are incremental by design) |
+| Named columns beyond exact matching | a landlord `DataFrame` is accepted by every estimator and pipeline (`core.to_2d` builds the matrix from it, in `col_names` order, rejecting non-numeric columns by name). Every fitted model stores `feature_names_in_`, and `feature_importance` / `permutation_importance` fall back to it when `feature_names=` is omitted (an explicit argument still wins). Names remain positional metadata: selectors are exact string matches only — no slice/glob/callable selectors |
+| `warm_start` | supported on `RandomForest*`, `ExtraTrees*`, `GradientBoosting*`, `Bagging*` — a refit keeps the fitted estimators and adds/removes stages to reach `n_estimators`; `warm_start=false` rebuilds. `AdaBoost*` and `HistGradientBoosting*` still reset: their evolving sample-weight vector / bin-mapper state is not stored on the fitted model, so a continuation cannot be exact. `IncrementalPCA` and the SGD family are incremental by design |
 | Parallelism / `n_jobs` | single-threaded throughout |
 | GPU | none |
 | Online learning beyond SGD / `MiniBatchKMeans` / `IncrementalPCA` | batch fits only |

@@ -423,6 +423,7 @@ public class KMeans extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("KMeans.fit", X);
         let k = int(self._params["n_clusters"]);
         let rng = u.random_state(self._params["random_state"]);
@@ -516,6 +517,7 @@ public class MiniBatchKMeans extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MiniBatchKMeans.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -766,6 +768,7 @@ public class KMedoids extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("KMedoids.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -967,6 +970,7 @@ public class DBSCAN extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("DBSCAN.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1098,6 +1102,7 @@ public class HDBSCAN extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("HDBSCAN.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1434,6 +1439,7 @@ public class OPTICS extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("OPTICS.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1808,6 +1814,7 @@ public class AgglomerativeClustering extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("AgglomerativeClustering.fit", X);
         let d = Xa.shape[1];
         let k = int(self._params["n_clusters"]);
@@ -1860,6 +1867,7 @@ public class HierarchicalClustering extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("HierarchicalClustering.fit", X);
         let d = Xa.shape[1];
         let n = Xa.shape[0];
@@ -2039,6 +2047,7 @@ public class SpectralClustering extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SpectralClustering.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2247,6 +2256,7 @@ public class MeanShift extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MeanShift.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2414,6 +2424,7 @@ public class AffinityPropagation extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("AffinityPropagation.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2663,6 +2674,7 @@ public class BIRCH extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("BIRCH.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -2866,6 +2878,7 @@ public class GaussianMixture extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("GaussianMixture.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -3334,6 +3347,7 @@ public class FuzzyCMeans extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FuzzyCMeans.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -3568,6 +3582,7 @@ public class BisectingKMeans extends BaseClusterer {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("BisectingKMeans.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];

@@ -480,6 +480,7 @@ public class InteractionFeatures extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("InteractionFeatures.fit", X);
         let d = Xa.shape[1];
         let pairs = list();
@@ -562,6 +563,7 @@ public class FeatureCrosses extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FeatureCrosses.fit", X);
         let d = Xa.shape[1];
         let cols = self._params["columns"];
@@ -642,6 +644,7 @@ public class FeatureExtractor extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FeatureExtractor.fit", X);
         let d = Xa.shape[1];
         let cols = self._params["columns"];
@@ -692,6 +695,7 @@ public class CategoricalTransformer extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("CategoricalTransformer.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -819,6 +823,7 @@ public class VarianceThreshold extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("VarianceThreshold.fit", X);
         let d = Xa.shape[1];
         let vars = u.col_vars(Xa, 0);
@@ -877,6 +882,7 @@ public class SelectKBest extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SelectKBest.fit", X);
         let d = Xa.shape[1];
         let scores = apply_scorer(self._params["score_func"], Xa, y);
@@ -944,6 +950,7 @@ public class SelectPercentile extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SelectPercentile.fit", X);
         let d = Xa.shape[1];
         let scores = apply_scorer(self._params["score_func"], Xa, y);
@@ -1003,6 +1010,7 @@ public class SelectFromModel extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SelectFromModel.fit", X);
         let d = Xa.shape[1];
         let est = self._params["estimator"].clone();
@@ -1088,6 +1096,7 @@ public class RFE extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("RFE.fit", X);
         let d = Xa.shape[1];
         let target = self._params["n_features_to_select"];
@@ -1216,6 +1225,7 @@ public class RFECV extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("RFECV.fit", X);
         let d = Xa.shape[1];
         let step = int(self._params["step"]);
@@ -1389,6 +1399,7 @@ public class SequentialFeatureSelector extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SequentialFeatureSelector.fit", X);
         if y == null {
             throw "SequentialFeatureSelector: requires y for cross-validated scoring";

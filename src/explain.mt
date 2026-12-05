@@ -104,6 +104,23 @@ fn resolve_names(feature_names, d: int) -> list {
     return feature_names;
 }
 
+/// An explicit `feature_names=` argument wins. When it is omitted, use the
+/// names the estimator recorded while fitting from a DataFrame; otherwise
+/// fall back to `f0 … f(d-1)`. A stored list of the wrong width is ignored.
+fn importance_names(est, feature_names, d: int) -> list {
+    if feature_names == null {
+        try {
+            let stored = est.feature_names_in_;
+            if stored != null and len(stored) == d {
+                return stored;
+            }
+        } catch (e) {
+            // estimator without the field — use positional defaults
+        }
+    }
+    return resolve_names(feature_names, d);
+}
+
 fn popcount(v: int) -> int {
     let n = v;
     let c = 0;
@@ -161,7 +178,7 @@ public fn feature_importance(est, feature_names = null) -> list {
     if d <= 0 {
         throw "explain.feature_importance: the model is not fitted";
     }
-    let names = resolve_names(feature_names, d);
+    let names = importance_names(est, feature_names, d);
     let vals = list();
     let source = "none";
     try {
@@ -245,7 +262,7 @@ public fn permutation_importance(est, X, y, scoring = null, n_repeats: int = 5,
                                 random_state = null, feature_names = null) -> map {
     let rep = feat.permutation_importance(est, X, y, scoring, n_repeats, random_state);
     let d = est.n_features_in_;
-    let names = resolve_names(feature_names, d);
+    let names = importance_names(est, feature_names, d);
     let means = rep["mean"];
     let order = u.argsort_floats(means, true);
     let ranked = list();

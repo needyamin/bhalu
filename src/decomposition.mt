@@ -199,6 +199,7 @@ public class PCA extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("PCA.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -339,6 +340,7 @@ public class IncrementalPCA extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("IncrementalPCA.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -585,6 +587,7 @@ public class KernelPCA extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("KernelPCA.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -765,6 +768,7 @@ public class SparsePCA extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("SparsePCA.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -922,6 +926,7 @@ public class TruncatedSVD extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("TruncatedSVD.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1004,6 +1009,7 @@ public class FastICA extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FastICA.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1260,6 +1266,7 @@ public class FactorAnalysis extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FactorAnalysis.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1645,6 +1652,7 @@ public class NMF extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("NMF.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1794,6 +1802,7 @@ public class RandomProjection extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("RandomProjection.fit", X);
         let d = Xa.shape[1];
         let k = int(self._params["n_components"]);
@@ -1875,6 +1884,7 @@ public class FeatureAgglomeration extends BaseTransformer {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("FeatureAgglomeration.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];

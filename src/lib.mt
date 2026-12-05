@@ -281,6 +281,15 @@ public fn frame_to_2d(df, who: string) {
 public fn feature_names_from(X) {
     return core.feature_names_from(X);
 }
+public fn note_feature_names(est, X) {
+    return core.note_feature_names(est, X);
+}
+public fn warm_seed(seed, offset: int) {
+    return core.warm_seed(seed, offset);
+}
+public fn should_warm_start(est, d: int) -> bool {
+    return core.should_warm_start(est, d);
+}
 public fn to_2d(X, who: string) {
     return core.to_2d(X, who);
 }

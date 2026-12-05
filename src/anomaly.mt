@@ -157,6 +157,7 @@ public class IsolationForest extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("IsolationForest.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -396,6 +397,7 @@ public class LocalOutlierFactor extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("LocalOutlierFactor.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -535,6 +537,7 @@ public class OneClassSVM extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("OneClassSVM.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -769,6 +772,7 @@ public class EllipticEnvelope extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("EllipticEnvelope.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -977,6 +981,7 @@ public class HBOS extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("HBOS.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1189,6 +1194,7 @@ public class COPOD extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("COPOD.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1318,6 +1324,7 @@ public class ECOD extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("ECOD.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1424,6 +1431,7 @@ public class MahalanobisDetector extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MahalanobisDetector.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1563,6 +1571,7 @@ public class KNNOutlierDetector extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("KNNOutlierDetector.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
@@ -1724,6 +1733,7 @@ public class ZScoreDetector extends BaseOutlierDetector {
     }
 
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("ZScoreDetector.fit", X);
         let n = Xa.shape[0];
         let d = Xa.shape[1];

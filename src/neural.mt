@@ -879,6 +879,7 @@ public class GPT extends BaseEstimator {
     /// `steps` Adam updates on randomly sampled windows of `max_len + 1`
     /// characters.
     public fn fit(self, X, y = null) {
+        core.note_feature_names(self, X);
         let text = X;
         self.init_weights(text);
         let ids = self.tokenizer.encode(text);

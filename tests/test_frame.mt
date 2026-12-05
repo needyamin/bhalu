@@ -7,7 +7,8 @@
 import "landlord/lib" as ll;
 import { StandardScaler } from "src/preprocessing";
 import { ColumnTransformer, Pipeline } from "src/pipeline";
-import { LinearRegression } from "src/regression";
+import { LinearRegression, RandomForestRegressor } from "src/regression";
+import { feature_importance, permutation_importance } from "src/explain";
 import "src/core" as core;
 
 fn need(cond: bool, msg: string) {
@@ -102,6 +103,52 @@ fn main() {
     let p1 = pipe.predict(Xnew);
     need(p1.shape[0] == 1, "frame -> fitted Pipeline -> predict on new rows");
     print("new frame -> fitted Pipeline  ok  pred=" + string(p1.data[0]));
+
+    // ---- fitted models remember the frame's column names -------------------
+    let rf = RandomForestRegressor(8, null, 2, 1, "sqrt", true, "squared_error", false, 42);
+    rf.fit(df, ys);
+    need(rf.feature_names_in_ != null and len(rf.feature_names_in_) == 3,
+         "forest fitted from a frame stores feature_names_in_");
+    need(rf.feature_names_in_[0] == "age" and rf.feature_names_in_[1] == "income"
+         and rf.feature_names_in_[2] == "score", "stored names follow col_names order");
+    print("frame -> RandomForestRegressor.names  ok  " + string(rf.feature_names_in_));
+
+    let fi = feature_importance(rf);
+    need(len(fi) == 3, "feature_importance returns one row per column");
+    let used_stored = true;
+    let i = 0;
+    while i < len(fi) {
+        let nm = fi[i]["feature"];
+        if nm == "f0" or nm == "f1" or nm == "f2" {
+            used_stored = false;
+        }
+        i += 1;
+    }
+    need(used_stored, "feature_importance falls back to the model's stored names");
+    print("feature_importance fallback  ok  top=" + fi[0]["feature"]);
+
+    let fi2 = feature_importance(rf, list("u", "v", "w"));
+    need(len(fi2) == 3 and fi2[0]["feature"] != fi[0]["feature"],
+         "explicit feature_names overrides stored names");
+    print("feature_importance explicit override  ok  top=" + fi2[0]["feature"]);
+
+    let pi = permutation_importance(rf, df, ys, null, 2, 42);
+    need(pi["feature_names"][0] == "age" and pi["feature_names"][2] == "score",
+         "permutation_importance uses stored names when none are given");
+    let pi2 = permutation_importance(rf, df, ys, null, 2, 42, list("x", "y", "z"));
+    need(pi2["feature_names"][0] == "x",
+         "explicit feature_names wins for permutation_importance");
+    print("permutation_importance fallback/override  ok");
+
+    // an anonymous array keeps null names and the f0..f2 defaults
+    let rf2 = RandomForestRegressor(4, null, 2, 1, "sqrt", true, "squared_error", false, 7);
+    rf2.fit(list(list(1.0, 2.0), list(2.0, 3.0), list(3.0, 4.0), list(4.0, 5.0)),
+            list(1.0, 2.0, 3.0, 4.0));
+    need(rf2.feature_names_in_ == null, "NDArray fit leaves feature_names_in_ null");
+    let fi3 = feature_importance(rf2);
+    need(fi3[0]["feature"] == "f0" or fi3[0]["feature"] == "f1" or fi3[0]["feature"] == "f2",
+         "anonymous fit keeps default importance names");
+    print("NDArray fit -> null names  ok");
 
     print("done");
 }

@@ -1455,6 +1455,7 @@ public class GridSearchCV extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, groups = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("GridSearchCV.fit", X);
         let combos = grid_combinations(self._params["param_grid"]);
         let base = self._params["estimator"];
@@ -1564,6 +1565,7 @@ public class RandomizedSearchCV extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, groups = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("RandomizedSearchCV.fit", X);
         let dists = self._params["param_distributions"];
         let keys = dists.keys();
@@ -1686,6 +1688,7 @@ public class HalvingRandomSearchCV extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, groups = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("HalvingRandomSearchCV.fit", X);
         let n = Xa.shape[0];
         let dists = self._params["param_distributions"];
@@ -1903,6 +1906,7 @@ public class HalvingGridSearchCV extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, groups = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("HalvingGridSearchCV.fit", X);
         let n = Xa.shape[0];
         let combos = grid_combinations(self._params["param_grid"]);
@@ -2078,6 +2082,7 @@ public class BayesianSearchCV extends BaseEstimator {
     }
 
     public fn fit(self, X, y = null, groups = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("BayesianSearchCV.fit", X);
         let space = self._params["search_space"];
         let keys = space.keys();

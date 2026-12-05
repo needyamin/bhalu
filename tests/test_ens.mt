@@ -5,9 +5,12 @@ import { RandomState } from "src/utils";
 import "src/core" as core;
 import { BaseEstimator, BaseClassifier, BaseRegressor } from "src/core";
 import "src/regression" as R;
-import { LinearRegression, Ridge, DecisionTreeRegressor, KNeighborsRegressor } from "src/regression";
+import { LinearRegression, Ridge, DecisionTreeRegressor, KNeighborsRegressor,
+         RandomForestRegressor, ExtraTreesRegressor,
+         GradientBoostingRegressor } from "src/regression";
 import "src/classification" as C;
-import { LogisticRegression, DecisionTreeClassifier, KNeighborsClassifier } from "src/classification";
+import { LogisticRegression, DecisionTreeClassifier, KNeighborsClassifier,
+         RandomForestClassifier, GradientBoostingClassifier } from "src/classification";
 import "src/ensemble" as E;
 import { BaggingClassifier, BaggingRegressor, VotingClassifier, VotingRegressor,
          StackingClassifier, StackingRegressor, BlendingClassifier, BlendingRegressor,
@@ -25,6 +28,12 @@ fn pad(name: string, w: int) -> string {
 fn round(v: float, nd: int) -> float {
     let f = u.pow_scalar(10.0, float(nd));
     return float(int(v * f + 0.5)) / f;
+}
+
+fn need(cond: bool, msg: string) {
+    if not cond {
+        throw "FAIL: " + msg;
+    }
 }
 
 fn main() {
@@ -137,6 +146,76 @@ fn main() {
     print("clone kind=" + cl.kind() + " n_estimators=" + string(cl.get_params()["n_estimators"]) + " fitted=" + string(cl.is_fitted()));
     cl.set_params(map("n_estimators", 7));
     print("after set_params=" + string(cl.get_params()["n_estimators"]));
+
+    print("");
+    print("--- warm_start ---");
+    // shrinking n_estimators distinguishes reuse from a full rebuild
+    let wrf = RandomForestRegressor(10, 4, 2, 1, "sqrt", true, "squared_error", false, 3, true);
+    wrf.fit(RXtr, RYtr);
+    need(len(wrf.estimators_) == 10, "warm forest built 10 trees");
+    wrf.set_params(map("n_estimators", 4));
+    wrf.fit(RXtr, RYtr);
+    need(len(wrf.estimators_) == 10, "warm forest keeps all 10 trees on refit");
+    wrf.set_params(map("warm_start", false));
+    wrf.fit(RXtr, RYtr);
+    need(len(wrf.estimators_) == 4, "warm_start=false rebuilds the forest");
+    print("RandomForestRegressor warm_start  ok");
+
+    let wcf = RandomForestClassifier(8, null, 2, 1, "sqrt", true, "gini", null, 3, true);
+    wcf.fit(Xtr, ytr);
+    need(len(wcf.estimators_) == 8, "warm classifier forest built 8 trees");
+    wcf.set_params(map("n_estimators", 3));
+    wcf.fit(Xtr, ytr);
+    need(len(wcf.estimators_) == 8, "warm classifier forest keeps trees");
+    print("RandomForestClassifier warm_start  ok");
+
+    // growing n_estimators appends trees to the kept list
+    let wet = ExtraTreesRegressor(4, null, 2, 1, "sqrt", false, 4, true);
+    wet.fit(RXtr, RYtr);
+    let first_nodes = len(wet.estimators_[0]["feat"]);
+    wet.set_params(map("n_estimators", 7));
+    wet.fit(RXtr, RYtr);
+    need(len(wet.estimators_) == 7, "warm ExtraTrees grows from 4 to 7");
+    need(len(wet.estimators_[0]["feat"]) == first_nodes, "warm ExtraTrees retains the first tree");
+    print("ExtraTreesRegressor warm_start growth  ok");
+
+    let wgb = GradientBoostingRegressor(8, 0.1, 3, 2, 1, 1.0, null, "squared_error", 9, true);
+    wgb.fit(RXtr, RYtr);
+    need(len(wgb.estimators_) == 8 and len(wgb.train_loss_) == 8, "warm GB built 8 stages");
+    wgb.set_params(map("n_estimators", 5));
+    wgb.fit(RXtr, RYtr);
+    need(len(wgb.estimators_) == 8 and len(wgb.train_loss_) == 8, "warm GB keeps stages and losses");
+    wgb.set_params(map("warm_start", false));
+    wgb.fit(RXtr, RYtr);
+    need(len(wgb.estimators_) == 5 and len(wgb.train_loss_) == 5, "warm_start=false resets GB");
+    print("GradientBoostingRegressor warm_start  ok");
+
+    let wgc = GradientBoostingClassifier(8, 0.1, 3, 2, 1, 1.0, null, 9, true);
+    wgc.fit(Xtr, ytr);
+    wgc.set_params(map("n_estimators", 4));
+    wgc.fit(Xtr, ytr);
+    need(len(wgc.estimators_) == 8, "warm GB classifier keeps rounds");
+    need(len(wgc.init_scores_) == len(wgc.classes_), "warm GB classifier keeps init scores");
+    print("GradientBoostingClassifier warm_start  ok");
+
+    let wbag = BaggingRegressor(DecisionTreeRegressor(6, 2, 1, null, "squared_error", "best", null), 8, 1.0, 1.0, true, false, 5, true);
+    wbag.fit(RXtr, RYtr);
+    need(len(wbag.estimators_) == 8, "warm bagging built 8 learners");
+    wbag.set_params(map("n_estimators", 3));
+    wbag.fit(RXtr, RYtr);
+    need(len(wbag.estimators_) == 8 and len(wbag.estimator_names_) == 8 and len(wbag.estimators_features_) == 8, "warm bagging keeps learners and parallel lists");
+    wbag.set_params(map("warm_start", false));
+    wbag.fit(RXtr, RYtr);
+    need(len(wbag.estimators_) == 3, "warm_start=false resets bagging");
+    print("BaggingRegressor warm_start  ok");
+
+    let wbc = BaggingClassifier(DecisionTreeClassifier(6, 2, 1, null, "gini", "best", null, null), 8, 1.0, 1.0, true, false, 5, true);
+    wbc.fit(Xtr, ytr);
+    wbc.set_params(map("n_estimators", 3));
+    wbc.fit(Xtr, ytr);
+    need(len(wbc.estimators_) == 8, "warm bagging classifier keeps learners");
+    print("BaggingClassifier warm_start  ok");
+
     print("done");
 }
 

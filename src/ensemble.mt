@@ -227,7 +227,7 @@ public class BaggingClassifier extends BaseClassifier {
 
     fn new(base = null, n_estimators: int = 10, max_samples = 1.0,
            max_features = 1.0, bootstrap: bool = true,
-           bootstrap_features: bool = false, random_state = null) {
+           bootstrap_features: bool = false, random_state = null, warm_start: bool = false) {
         self._init_clf("BaggingClassifier");
         self._params = map(
             "base_estimator", base,
@@ -236,7 +236,8 @@ public class BaggingClassifier extends BaseClassifier {
             "max_features", max_features,
             "bootstrap", bootstrap,
             "bootstrap_features", bootstrap_features,
-            "random_state", random_state
+            "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.estimator_names_ = list();
@@ -244,12 +245,18 @@ public class BaggingClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("BaggingClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
         self._set_classes(ya);
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         let base = self._params["base_estimator"];
         if base == null {
             base = default_classifier();
@@ -258,7 +265,7 @@ public class BaggingClassifier extends BaseClassifier {
         if m < 1 {
             throw "BaggingClassifier: n_estimators must be >= 1";
         }
-        let rng = u.random_state(self._params["random_state"]);
+        let rng = u.random_state(core.warm_seed(self._params["random_state"], start));
         let n_sub = resolve_samples(self._params["max_samples"], n);
         let d_sub = resolve_count(self._params["max_features"], d);
         let use_boot = self._params["bootstrap"];
@@ -266,7 +273,12 @@ public class BaggingClassifier extends BaseClassifier {
         let fits = list();
         let names = list();
         let feats = list();
-        let i = 0;
+        if warm {
+            fits = self.estimators_;
+            names = self.estimator_names_;
+            feats = self.estimators_features_;
+        }
+        let i = start;
         while i < m {
             let rows = list();
             if use_boot {
@@ -363,7 +375,7 @@ public class BaggingRegressor extends BaseRegressor {
 
     fn new(base = null, n_estimators: int = 10, max_samples = 1.0,
            max_features = 1.0, bootstrap: bool = true,
-           bootstrap_features: bool = false, random_state = null) {
+           bootstrap_features: bool = false, random_state = null, warm_start: bool = false) {
         self._init_reg("BaggingRegressor");
         self._params = map(
             "base_estimator", base,
@@ -372,7 +384,8 @@ public class BaggingRegressor extends BaseRegressor {
             "max_features", max_features,
             "bootstrap", bootstrap,
             "bootstrap_features", bootstrap_features,
-            "random_state", random_state
+            "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.estimator_names_ = list();
@@ -380,11 +393,17 @@ public class BaggingRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("BaggingRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         let base = self._params["base_estimator"];
         if base == null {
             base = default_regressor();
@@ -393,7 +412,7 @@ public class BaggingRegressor extends BaseRegressor {
         if m < 1 {
             throw "BaggingRegressor: n_estimators must be >= 1";
         }
-        let rng = u.random_state(self._params["random_state"]);
+        let rng = u.random_state(core.warm_seed(self._params["random_state"], start));
         let n_sub = resolve_samples(self._params["max_samples"], n);
         let d_sub = resolve_count(self._params["max_features"], d);
         let use_boot = self._params["bootstrap"];
@@ -401,7 +420,12 @@ public class BaggingRegressor extends BaseRegressor {
         let fits = list();
         let names = list();
         let feats = list();
-        let i = 0;
+        if warm {
+            fits = self.estimators_;
+            names = self.estimator_names_;
+            feats = self.estimators_features_;
+        }
+        let i = start;
         while i < m {
             let rows = list();
             if use_boot {
@@ -498,6 +522,7 @@ public class VotingClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("VotingClassifier.fit", X, y);
         let Xa = d0["X"];
@@ -624,6 +649,7 @@ public class VotingRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("VotingRegressor.fit", X, y);
         let Xa = d0["X"];
@@ -739,6 +765,7 @@ public class StackingClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("StackingClassifier.fit", X, y);
         let Xa = d0["X"];
@@ -932,6 +959,7 @@ public class StackingRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("StackingRegressor.fit", X, y);
         let Xa = d0["X"];
@@ -1103,6 +1131,7 @@ public class BlendingClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("BlendingClassifier.fit", X, y);
         let Xa = d0["X"];
@@ -1233,6 +1262,7 @@ public class BlendingRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         check_estimator_list(self._params["estimators"]);
         let d0 = core.check_Xy("BlendingRegressor.fit", X, y);
         let Xa = d0["X"];
@@ -1349,6 +1379,7 @@ public class RandomSubspaceClassifier extends BaseClassifier {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RandomSubspaceClassifier.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1444,6 +1475,7 @@ public class RandomSubspaceRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RandomSubspaceRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];

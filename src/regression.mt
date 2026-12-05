@@ -137,6 +137,7 @@ public class LinearRegression extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("LinearRegression.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -206,6 +207,7 @@ public class PolynomialRegression extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("PolynomialRegression.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -331,6 +333,7 @@ public class Ridge extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("Ridge.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -605,6 +608,7 @@ public class Lasso extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("Lasso.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -646,6 +650,7 @@ public class ElasticNet extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("ElasticNet.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -699,6 +704,7 @@ public class BayesianRidge extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("BayesianRidge.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -912,6 +918,7 @@ public class SGDRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("SGDRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1049,6 +1056,7 @@ public class HuberRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("HuberRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1233,6 +1241,7 @@ public class RANSACRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RANSACRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1384,6 +1393,7 @@ public class TheilSenRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("TheilSenRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1476,6 +1486,7 @@ public class QuantileRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("QuantileRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -1639,6 +1650,7 @@ public class DecisionTreeRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("DecisionTreeRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -1731,25 +1743,33 @@ public class RandomForestRegressor extends BaseRegressor {
     public let estimators_: list;
     public let feature_importances_: list;
 
-    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "squared_error", oob_score: bool = false, random_state = null) {
+    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "squared_error", oob_score: bool = false, random_state = null, warm_start: bool = false) {
         self._init_reg("RandomForestRegressor");
         self._params = map(
             "n_estimators", n_estimators, "max_depth", max_depth,
             "min_samples_split", min_samples_split, "min_samples_leaf", min_samples_leaf,
             "max_features", max_features, "bootstrap", bootstrap,
-            "criterion", criterion, "oob_score", oob_score, "random_state", random_state
+            "criterion", criterion, "oob_score", oob_score, "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.feature_importances_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RandomForestRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         let w = core.weights_or_ones("RandomForestRegressor.fit", sample_weight, n);
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let p = tree_params(
             self._params["max_depth"], self._params["min_samples_split"],
             self._params["min_samples_leaf"], self._params["max_features"],
@@ -1764,7 +1784,15 @@ public class RandomForestRegressor extends BaseRegressor {
             importances.push(0.0);
             i += 1;
         }
-        let t = 0;
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+        }
+        let t = start;
         let ntrees = int(self._params["n_estimators"]);
         while t < ntrees {
             let rows = list();
@@ -1795,6 +1823,13 @@ public class RandomForestRegressor extends BaseRegressor {
             }
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c2 = 0;
         while c2 < d {
@@ -1880,24 +1915,32 @@ public class ExtraTreesRegressor extends BaseRegressor {
     public let estimators_: list;
     public let feature_importances_: list;
 
-    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, random_state = null) {
+    fn new(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, random_state = null, warm_start: bool = false) {
         self._init_reg("ExtraTreesRegressor");
         self._params = map(
             "n_estimators", n_estimators, "max_depth", max_depth,
             "min_samples_split", min_samples_split, "min_samples_leaf", min_samples_leaf,
-            "max_features", max_features, "bootstrap", bootstrap, "random_state", random_state
+            "max_features", max_features, "bootstrap", bootstrap, "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.feature_importances_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("ExtraTreesRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         let w = core.weights_or_ones("ExtraTreesRegressor.fit", sample_weight, n);
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let p = tree_params(
             self._params["max_depth"], self._params["min_samples_split"],
             self._params["min_samples_leaf"], self._params["max_features"],
@@ -1912,7 +1955,15 @@ public class ExtraTreesRegressor extends BaseRegressor {
             importances.push(0.0);
             i += 1;
         }
-        let t = 0;
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+        }
+        let t = start;
         while t < int(self._params["n_estimators"]) {
             let rows = list();
             let ww = list();
@@ -1942,6 +1993,13 @@ public class ExtraTreesRegressor extends BaseRegressor {
             }
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c2 = 0;
         while c2 < d {
@@ -2011,28 +2069,36 @@ public class GradientBoostingRegressor extends BaseRegressor {
     public let init_: float;
     public let train_loss_: list;
 
-    fn new(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, loss: string = "squared_error", random_state = null) {
+    fn new(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, loss: string = "squared_error", random_state = null, warm_start: bool = false) {
         self._init_reg("GradientBoostingRegressor");
         self._params = map(
             "n_estimators", n_estimators, "learning_rate", learning_rate,
             "max_depth", max_depth, "min_samples_split", min_samples_split,
             "min_samples_leaf", min_samples_leaf, "subsample", subsample,
-            "max_features", max_features, "loss", loss, "random_state", random_state
+            "max_features", max_features, "loss", loss, "random_state", random_state,
+            "warm_start", warm_start
         );
         self.estimators_ = list();
         self.feature_importances_ = list();
         self.init_ = 0.0;
         self.train_loss_ = list();
+        self.importance_sums_ = list();
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GradientBoostingRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
         let d = Xa.shape[1];
+        let warm = core.should_warm_start(self, d);
+        let start = 0;
+        if warm {
+            start = len(self.estimators_);
+        }
         let w = core.weights_or_ones("GradientBoostingRegressor.fit", sample_weight, n);
         let yv = list_of(d0["y"]);
-        let rng = new RandomState(self._params["random_state"]);
+        let rng = new RandomState(core.warm_seed(self._params["random_state"], start));
         let loss = self._params["loss"];
         let lr = float(self._params["learning_rate"]);
         let sub = float(self._params["subsample"]);
@@ -2047,12 +2113,27 @@ public class GradientBoostingRegressor extends BaseRegressor {
         if loss == "absolute_error" or loss == "huber" {
             init = metrics_median(yv);
         }
+        if warm {
+            init = self.init_;
+        }
         self.init_ = init;
         let pred = list();
         let i = 0;
         while i < n {
             pred.push(init);
             i += 1;
+        }
+        if warm {
+            let rr = 0;
+            while rr < len(self.estimators_) {
+                let old = self.estimators_[rr];
+                let q = 0;
+                while q < n {
+                    pred[q] += lr * old["val"][tr.tree_apply_row(old, u.row_list(Xa, q, d))];
+                    q += 1;
+                }
+                rr += 1;
+            }
         }
         let arenas = list();
         let importances = list();
@@ -2062,13 +2143,26 @@ public class GradientBoostingRegressor extends BaseRegressor {
             c0 += 1;
         }
         let losses = list();
+        if warm {
+            arenas = self.estimators_;
+            let q0 = 0;
+            while q0 < len(self.importance_sums_) {
+                importances[q0] = self.importance_sums_[q0];
+                q0 += 1;
+            }
+            let l0 = 0;
+            while l0 < len(self.train_loss_) {
+                losses.push(self.train_loss_[l0]);
+                l0 += 1;
+            }
+        }
         let all_rows = list();
         i = 0;
         while i < n {
             all_rows.push(i);
             i += 1;
         }
-        let t = 0;
+        let t = start;
         let ntrees = int(self._params["n_estimators"]);
         while t < ntrees {
             // negative gradient (pseudo-residuals)
@@ -2160,6 +2254,13 @@ public class GradientBoostingRegressor extends BaseRegressor {
             losses.push(loss_value(yv, pred, w, loss));
             t += 1;
         }
+        let raw = list();
+        let q1 = 0;
+        while q1 < len(importances) {
+            raw.push(importances[q1]);
+            q1 += 1;
+        }
+        self.importance_sums_ = raw;
         let total = 0.0;
         let c2 = 0;
         while c2 < d {
@@ -2256,6 +2357,7 @@ public class AdaBoostRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("AdaBoostRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -2461,6 +2563,7 @@ public class HistGradientBoostingRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("HistGradientBoostingRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -2761,6 +2864,7 @@ public class KNeighborsRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("KNeighborsRegressor.fit", X, y);
         let Xa = d0["X"];
         self.X_train_ = u.clone_array(Xa);
@@ -2903,6 +3007,7 @@ public class SVR extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("SVR.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -3172,6 +3277,7 @@ public class GaussianProcessRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GaussianProcessRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -3402,6 +3508,7 @@ public class RidgeCV extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("RidgeCV.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];
@@ -3534,6 +3641,7 @@ public class MultiOutputRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let Xa = core.check_X("MultiOutputRegressor.fit", X);
         if y == null {
             throw "MultiOutputRegressor.fit: y is required";
@@ -3776,6 +3884,7 @@ public class LassoCV extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("LassoCV.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -3863,6 +3972,7 @@ public class ElasticNetCV extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("ElasticNetCV.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -3959,6 +4069,7 @@ public class IsotonicRegression extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("IsotonicRegression.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -4494,6 +4605,7 @@ public class PoissonRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("PoissonRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -4552,6 +4664,7 @@ public class GammaRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("GammaRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -4612,6 +4725,7 @@ public class TweedieRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("TweedieRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -4764,6 +4878,7 @@ public class StepwiseRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("StepwiseRegressor.fit", X, y);
         let Xa = d0["X"];
         let n = Xa.shape[0];
@@ -5044,6 +5159,7 @@ public class MLPRegressor extends BaseRegressor {
     }
 
     public fn fit(self, X, y = null, sample_weight = null) {
+        core.note_feature_names(self, X);
         let d0 = core.check_Xy("MLPRegressor.fit", X, y);
         let Xa = d0["X"];
         let ya = d0["y"];

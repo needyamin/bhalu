@@ -75,6 +75,46 @@ public fn feature_names_from(X) {
     return null;
 }
 
+/// Record the column names a fit saw on the estimator itself.
+///
+/// Called at the top of every `fit`, so any estimator fitted from a landlord
+/// `DataFrame` carries its `col_names` into `feature_names_in_` (and estimators
+/// fitted from an anonymous array keep `null`). Keeping the write in one place
+/// means the importance helpers can recover names without being told them.
+public fn note_feature_names(est, X) {
+    est.feature_names_in_ = feature_names_from(X);
+    return est;
+}
+
+/// Seed for a warm_start continuation. Offsetting the seed keeps fresh
+/// estimators from duplicating the ones already kept from an earlier fit.
+public fn warm_seed(seed, offset: int) {
+    if offset <= 0 {
+        return seed;
+    }
+    if seed == null {
+        return offset;
+    }
+    return int(seed) + offset;
+}
+
+/// True when `fit` should extend a previous fit instead of rebuilding it.
+public fn should_warm_start(est, d: int) -> bool {
+    if not est._params.has("warm_start") {
+        return false;
+    }
+    if not est._params["warm_start"] {
+        return false;
+    }
+    if not est._fitted {
+        return false;
+    }
+    if est.n_features_in_ != d {
+        return false;
+    }
+    return len(est.estimators_) > 0;
+}
+
 /// Convert anything array-like into a 2-D float NDArray.
 ///
 /// Accepts an NDArray (1-D is promoted to a single column), a nested list, or
@@ -428,6 +468,8 @@ public class BaseEstimator {
     public let explained_variance_ratio_: any;
     public let f_star_: any;
     public let feature_importances_: any;
+    /// Column names seen during fit, or null when fit from an anonymous array.
+    public let feature_names_in_: any;
     public let feature_log_prob_: any;
     public let features_: any;
     public let fitted_: any;
@@ -441,6 +483,8 @@ public class BaseEstimator {
     public let history_: any;
     public let hits_: any;
     public let importances_: any;
+    /// Raw (unnormalised) impurity sums, kept so warm_start can extend them.
+    public let importance_sums_: any;
     public let infrequent_categories_: any;
     public let inertia_: any;
     public let init_: any;
@@ -718,6 +762,9 @@ public class BaseEstimator {
         if self.feature_importances_ != null {
             out["feature_importances_"] = self.feature_importances_;
         }
+        if self.feature_names_in_ != null {
+            out["feature_names_in_"] = self.feature_names_in_;
+        }
         if self.feature_log_prob_ != null {
             out["feature_log_prob_"] = self.feature_log_prob_;
         }
@@ -759,6 +806,9 @@ public class BaseEstimator {
         }
         if self.infrequent_categories_ != null {
             out["infrequent_categories_"] = self.infrequent_categories_;
+        }
+        if self.importance_sums_ != null {
+            out["importance_sums_"] = self.importance_sums_;
         }
         if self.inertia_ != null {
             out["inertia_"] = self.inertia_;
@@ -1242,6 +1292,9 @@ public class BaseEstimator {
         if m.has("feature_importances_") {
             self.feature_importances_ = m["feature_importances_"];
         }
+        if m.has("feature_names_in_") {
+            self.feature_names_in_ = m["feature_names_in_"];
+        }
         if m.has("feature_log_prob_") {
             self.feature_log_prob_ = m["feature_log_prob_"];
         }
@@ -1283,6 +1336,9 @@ public class BaseEstimator {
         }
         if m.has("infrequent_categories_") {
             self.infrequent_categories_ = m["infrequent_categories_"];
+        }
+        if m.has("importance_sums_") {
+            self.importance_sums_ = m["importance_sums_"];
         }
         if m.has("inertia_") {
             self.inertia_ = m["inertia_"];
@@ -1598,6 +1654,8 @@ public class BaseEstimator {
         self._params = map();
         self._fitted = false;
         self.n_features_in_ = 0;
+        self.feature_names_in_ = null;
+        self.importance_sums_ = null;
         self._meta = map();
         self._kind = kind;
         self._family = "estimator";
