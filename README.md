@@ -46,7 +46,7 @@ Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r VM
 spkg install ml
 ```
 
-`ml` depends on `landlord ^0.5.0` (declared in `spider.toml`), which `spkg` resolves for you.
+`ml` depends on `landlord ^0.6.0` (declared in `spider.toml`), which `spkg` resolves for you.
 
 ### Working from a checkout
 
@@ -436,13 +436,30 @@ Deliberately not here:
 | not implemented | why |
 |---|---|
 | sparse matrices | dense only; high-cardinality one-hot encoding becomes a large dense array |
-| dataframes | everything is an `NDArray`; use `landlord`'s `DataFrame` for labelled tabular work |
+| dataframes as a column type | every estimator takes a `landlord` `DataFrame` and reads its `col_names`, but the matrix is an `NDArray` underneath — names are metadata, not a dtype |
 | `n_jobs` / parallelism | single-threaded throughout |
 | GPU | none |
 | ONNX / PMML | only the native text format |
 | autograd | every gradient is written by hand |
 
 See [limitations](documentation/limitations.md) for the full list, including the statistical caveats of `TargetEncoder`, permutation importance and LIME.
+
+## Versioning
+
+`ml 0.4.0` — requires `spid3r >= 1.5.5` and `landlord ^0.6.0`.
+
+- **0.4.0** — feature names end to end. `get_feature_names_out()` derives from
+  the frame instead of synthesising `x0 …`, and a `Pipeline` hands its first
+  step the caller's object so a `ColumnTransformer` at position 0 can resolve
+  string selectors. **Breaking:** output names changed from `scale__x0` to
+  `scale__age`, and encoder categories from `f0_0.0` to `city_0`. Code that
+  matched on the old names must be updated. Vendors `landlord` 0.6.0.
+- **0.3.1** — dependency-only: vendors `landlord` 0.5.0, which carried five
+  numeric defects (conjugate FFTs, swapped degrees/radians, truncating modulo,
+  off-by-one `digitize`, a 32-bit MT19937 double). None were reachable from
+  `ml`, so no source changed.
+- **0.3.0** — Phase 4: practical missing algorithms (calibration, SMOTE,
+  `IterativeImputer`, `TargetEncoder`, monotone trees, multi-metric CV).
 
 ## License
 

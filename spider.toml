@@ -1,6 +1,6 @@
 [package]
 name = "bhalu"
-version = "0.3.1"
+version = "0.4.0"
 entry = "src/lib.mt"
 description = "SPID3R ML — a Scikit-learn-inspired machine learning framework for Spid3r: preprocessing, regression, classification, clustering, ensembles, decomposition, feature engineering, model selection, metrics, anomaly detection, pipelines, explainability and persistence, built on landlord."
 license = "MIT"
@@ -18,4 +18,4 @@ bhalu = "src/cli.mt"
 # because 0.4.x carried five numeric defects (conjugate FFTs for even n >= 4,
 # swapped degrees/radians, truncating modulo, off-by-one digitize, a 32-bit
 # MT19937 double) that bhalu would otherwise keep shipping.
-landlord = { version = "^0.5.0" }
+landlord = { version = "^0.6.0" }

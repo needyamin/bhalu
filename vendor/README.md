@@ -66,7 +66,7 @@ an upgrade is a reviewable diff rather than a blind copy-paste.
    new table if timings moved materially.
 6. `python tools/gen_doc_html.py` so the published page carries the new numbers.
 
-The version floor is declared in `spider.toml` (`landlord = { version = "^0.5.0" }`).
+The version floor is declared in `spider.toml` (`landlord = { version = "^0.6.0" }`).
 Keep it in step with the manifest: the floor is what a package manager reads, the
 manifest is what the vendored tree actually is.
 
@@ -76,6 +76,29 @@ manifest is what the vendored tree actually is.
 > only re-stamping `vendor/` does.
 
 ## Upgrade log
+
+### 0.5.0 -> 0.6.0 (2026-12-06)
+
+Same 30 files, no new modules. This is the L1 API-width batch: 12 files
+rewritten, ~1,900 lines added. Four of the changes alter what a call *returns*,
+which is why upstream took a minor bump.
+
+Observable behaviour that changed upstream, and whether `ml` cares:
+
+| upstream change | does `ml` use it? |
+|---|---|
+| `dot` dispatches on ndim — a 2-D x 2-D call returns a matrix, not a flattened scalar | no (`grep '\.dot(' src/` is empty) |
+| `cov`/`corrcoef` return matrices with `rowvar`/`bias`/`ddof`/weights | no |
+| `percentile` takes a list of `q`, plus `axis` and `method` | no |
+| `tensordot` accepts axis pairs; `einsum` is a real engine; `norm` covers every ord; `histogram` has bin strategies | no |
+| `genfromtxt`/`fromfile` exist, `loadtxt` is wider | no (`ml` reads no files but its own model format) |
+| `linalg.mt` +420/-182, `linalgx.mt` +262/-98 — internal rewrites around the above | **the risky part**: `ml` calls `solve`, `svd`, `inv`, `cholesky`, `lstsq`, `matmul` and `transpose_axes` 55 times |
+
+The risk was the linalg rewrite, not the renamed semantics, so it was tested
+rather than argued: `ml`'s 23 suites were run against landlord 0.6.0 **before**
+this re-vendor and passed unchanged, then again after. No source change was
+needed in `ml` — the floor in `spider.toml` moved from `^0.5.0` to `^0.6.0`
+because that is what the vendored tree now is.
 
 ### 0.4.1 -> 0.5.0 (2026-12-05)
 

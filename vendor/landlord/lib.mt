@@ -500,6 +500,21 @@ public fn unique_with_counts(a) {
 public fn unique(a, axis = null) {
     return manip.unique(a, axis);
 }
+public fn in1d(a, b, invert = false) {
+    return manip.in1d(a, b, invert);
+}
+public fn intersect1d(a, b, assume_unique = false) {
+    return manip.intersect1d(a, b, assume_unique);
+}
+public fn union1d(a, b) {
+    return manip.union1d(a, b);
+}
+public fn setdiff1d(a, b, assume_unique = false) {
+    return manip.setdiff1d(a, b, assume_unique);
+}
+public fn setxor1d(a, b, assume_unique = false) {
+    return manip.setxor1d(a, b, assume_unique);
+}
 public fn apply_along_axis(a, fn_1, axis = null) {
     return manip.apply_along_axis(a, fn_1, axis);
 }
@@ -686,7 +701,7 @@ public fn count_valid_axis(a, axis, keepdims: bool = false) {
 public fn matmul(a, b) {
     return la.matmul(a, b);
 }
-public fn dot(a, b) -> float {
+public fn dot(a, b) {
     return la.dot(a, b);
 }
 public fn outer(a, b) {
@@ -704,8 +719,8 @@ public fn diag(a) {
 public fn trace(a) -> float {
     return la.trace(a);
 }
-public fn norm(a, ord) {
-    return la.norm(a, ord);
+public fn norm(a, ord, axis = null) {
+    return la.norm(a, ord, axis);
 }
 public fn det(a) -> float {
     return la.det(a);
@@ -758,11 +773,8 @@ public fn hilbert(n: int) {
 public fn vander(x, n: int) {
     return la.vander(x, n);
 }
-public fn tensordot(a, b, axes: int = 1) {
+public fn tensordot(a, b, axes = 1) {
     return la.tensordot(a, b, axes);
-}
-public fn einsum(spec: string, ops: list) {
-    return la.einsum(spec, ops);
 }
 
 
@@ -806,8 +818,8 @@ public fn median(a, axis = null, keepdims: bool = false) {
 public fn mode(a) {
     return stats.mode(a);
 }
-public fn percentile(a, q: float) -> float {
-    return stats.percentile(a, q);
+public fn percentile(a, q, axis = null, method: string = "linear", interpolation = null) {
+    return stats.percentile(a, q, axis, method, interpolation);
 }
 public fn quantile(a, q: float) -> float {
     return stats.quantile(a, q);
@@ -845,11 +857,11 @@ public fn moving_average(a, window: int) {
 public fn ema(a, alpha: float) {
     return stats.ema(a, alpha);
 }
-public fn cov(x, y) -> float {
-    return stats.cov(x, y);
+public fn cov(x, y = null, rowvar: bool = true, bias: bool = false, ddof = null, fweights = null, aweights = null) {
+    return stats.cov(x, y, rowvar, bias, ddof, fweights, aweights);
 }
-public fn corrcoef(x, y) -> float {
-    return stats.corrcoef(x, y);
+public fn corrcoef(x, y = null, rowvar: bool = true, bias: bool = false, ddof = null, fweights = null, aweights = null) {
+    return stats.corrcoef(x, y, rowvar, bias, ddof, fweights, aweights);
 }
 public fn cov_matrix(a) {
     return stats.cov_matrix(a);
@@ -2054,6 +2066,9 @@ public fn average(a, weights = null, axis = null, returned: bool = false) {
 public fn histogram(a, bins = 10, bin_range = null, density: bool = false, weights = null) {
     return agg.histogram(a, bins, bin_range, density, weights);
 }
+public fn histogram_bin_edges(a, bins = 10, bin_range = null, weights = null) {
+    return agg.histogram_bin_edges(a, bins, bin_range, weights);
+}
 public fn histogramdd(points, bins = 4) {
     return agg.histogramdd(points, bins);
 }
@@ -2107,6 +2122,9 @@ public fn multi_dot(arrays: list) {
 }
 public fn einsum_path(arrays: list) -> list {
     return lx.einsum_path(arrays);
+}
+public fn einsum(spec: string, arrays: list, optimize = false) {
+    return lx.einsum(spec, arrays, optimize);
 }
 public fn einsum_multi(spec: string, arrays: list) {
     return lx.einsum_multi(spec, arrays);
@@ -2237,8 +2255,14 @@ public fn savez_compressed(path: string, arrays: map) {
 public fn load_npz(path: string) {
     return nio.load_npz(path);
 }
-public fn loadtxt(path: string, delimiter = null, skiprows: int = 0, dtype: string = "float64") {
-    return nio.loadtxt(path, delimiter, skiprows, dtype);
+public fn loadtxt(path: string, delimiter = null, skiprows: int = 0, dtype: string = "float64", max_rows: int = -1, comments: string = "#") {
+    return nio.loadtxt(path, delimiter, skiprows, dtype, max_rows, comments);
+}
+public fn genfromtxt(path: string, delimiter = null, skip_header: int = 0, skip_footer: int = 0, comments: string = "#", missing_values = null, filling_values = null, invalid_raise: bool = true, max_rows: int = -1, dtype: string = "float64", names: bool = false, skiprows = null) {
+    return nio.genfromtxt(path, delimiter, skip_header, skip_footer, comments, missing_values, filling_values, invalid_raise, max_rows, dtype, names, skiprows);
+}
+public fn fromfile(path, dtype = "float64", count = -1, sep = "") {
+    return nio.fromfile(path, dtype, count, sep);
 }
 public fn savetxt(path: string, a, fmt: string = "%.6f", delimiter: string = " ") {
     return nio.savetxt(path, a, fmt, delimiter);

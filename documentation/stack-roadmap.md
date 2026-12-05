@@ -11,8 +11,8 @@ landlord-side phases — lives at
 |---|---|
 | surface | 22 modules, 346 functions, 178 classes |
 | suites | 23/23 |
-| vendored landlord | 0.5.0 (manifest-verified) |
-| registry | 0.3.1 published |
+| vendored landlord | 0.6.0 (manifest-verified) |
+| registry | 0.4.0 published |
 
 Semantically close to scikit-learn: the estimator families are there
 (SVM family, Gaussian processes, histogram boosting, HDBSCAN/OPTICS/BIRCH,
