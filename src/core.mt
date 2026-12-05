@@ -34,11 +34,56 @@ import "utils" as u;
 // input validation
 // ---------------------------------------------------------------------------
 
+/// Numeric feature matrix out of a landlord `DataFrame`, columns in
+/// `col_names` order.
+///
+/// Non-numeric columns are rejected with a message naming the column, because
+/// silently coercing strings to numbers is exactly the kind of bug the caller
+/// must not be able to miss. Encode categoricals first.
+public fn frame_to_2d(df, who: string) {
+    let names = df.col_names;
+    let n = df.row_count();
+    let d = len(names);
+    if n == 0 or d == 0 {
+        throw who + ": DataFrame is empty";
+    }
+    let rows = df.row_values();
+    let i = 0;
+    while i < n {
+        let c = 0;
+        while c < d {
+            let t = type_of(rows[i][c]);
+            if t != "int" and t != "float" {
+                throw who + ": column '" + names[c] + "' is not numeric (got " + t +
+                    "); encode it first (OrdinalEncoder / OneHotEncoder)";
+            }
+            c += 1;
+        }
+        i += 1;
+    }
+    return ll.array(rows, null);
+}
+
+/// The column names `X` carries, or null when it carries none.
+///
+/// A landlord `DataFrame` names its columns; every other accepted input is
+/// anonymous, so callers use this to decide whether selectors may be strings.
+public fn feature_names_from(X) {
+    if type_of(X) == "DataFrame" {
+        return X.col_names;
+    }
+    return null;
+}
+
 /// Convert anything array-like into a 2-D float NDArray.
 ///
-/// Accepts an NDArray (1-D is promoted to a single column) or a nested list.
+/// Accepts an NDArray (1-D is promoted to a single column), a nested list, or
+/// a landlord `DataFrame` (columns become features in `col_names` order).
 public fn to_2d(X, who: string) {
     let a = X;
+    if type_of(a) == "DataFrame" {
+        a = frame_to_2d(a, who);
+    }
     if not ll.is_array(a) {
         if type_of(a) != "list" {
             throw who + ": expected a 2-D array or a list of rows, got " + type_of(a);

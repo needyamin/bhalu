@@ -348,7 +348,7 @@ its name suggests.
 | Missing | Consequence |
 |---|---|
 | Sparse matrices | dense only; a one-hot encoding of a high-cardinality column becomes a very large dense matrix |
-| Dataframes / named columns | everything is an `NDArray`; column names exist only as the output of `get_feature_names_out()` and as the optional `feature_names` argument to `feature_importance` and `permutation_importance` — nothing is attached to a fitted model |
+| Named columns beyond `ColumnTransformer` | a landlord `DataFrame` is accepted by every estimator and pipeline (`core.to_2d` builds the matrix from it, in `col_names` order, rejecting non-numeric columns by name), and `ColumnTransformer` takes its `feature_names_in_` from the frame so string selectors resolve without being told the names. But the names are not *stored* on arbitrary fitted models: `feature_importance` and `permutation_importance` still take `feature_names=` |
 | `warm_start` | refitting always starts from scratch (except `IncrementalPCA` and the SGD family, which are incremental by design) |
 | Parallelism / `n_jobs` | single-threaded throughout |
 | GPU | none |

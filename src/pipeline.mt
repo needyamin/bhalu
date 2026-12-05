@@ -965,9 +965,14 @@ public class ColumnTransformer extends BaseTransformer {
                                      self.feature_names_in_, d);
     }
 
-    /// `feature_names` names the columns so selectors may be strings; without
-    /// it the columns are `f0 … f(d-1)` and selectors must be integers.
+    /// `feature_names` names the columns so selectors may be strings. When it
+    /// is omitted and `X` is a landlord `DataFrame`, the frame's own column
+    /// names are used — so a frame flows through with its names attached and
+    /// string selectors resolve without the caller naming anything.
     public fn fit(self, X, y = null, feature_names = null) {
+        if feature_names == null {
+            feature_names = core.feature_names_from(X);
+        }
         let Xa = pipe_check_X("ColumnTransformer.fit", X);
         check_steps(self.transformers, "ColumnTransformer.fit");
         let d = Xa.shape[1];

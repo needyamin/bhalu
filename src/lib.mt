@@ -275,6 +275,12 @@ public fn cpu_count() -> int {
 // core.mt
 // ---------------------------------------------------------------------------
 
+public fn frame_to_2d(df, who: string) {
+    return core.frame_to_2d(df, who);
+}
+public fn feature_names_from(X) {
+    return core.feature_names_from(X);
+}
 public fn to_2d(X, who: string) {
     return core.to_2d(X, who);
 }
