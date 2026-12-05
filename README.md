@@ -331,6 +331,7 @@ The committed output is [`benchmarks/results.md`](benchmarks/results.md). Read i
 | [`documentation/architecture.md`](documentation/architecture.md) | layering, the estimator hierarchy, lifecycle, fitted-state and serialisation design, language constraints |
 | [`documentation/algorithms.md`](documentation/algorithms.md) | what each estimator solves, and every documented approximation |
 | [`documentation/limitations.md`](documentation/limitations.md) | performance envelope, statistical caveats, what is not implemented, maintenance hazards |
+| [`documentation/stack-roadmap.md`](documentation/stack-roadmap.md) | what is missing, what it depends on, and what ships next — the bhalu slice of the stack plan |
 | [`documentation/plotting.md`](documentation/plotting.md) | the plotting API: the layer grammar, the 21 figures, reports, and the limits of text-only SVG |
 | [`documentation/quickstart.md`](documentation/quickstart.md) | a guided tour with real outputs |
 | [`documentation/`](documentation/README.md) | the index — which document to read when |
