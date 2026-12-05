@@ -50,7 +50,7 @@ running the facade first keeps the three outputs describing the same commit.
 ## `run_tests.py`
 
 ```bash
-python tools/run_tests.py              # all 18 suites, about 70 s
+python tools/run_tests.py              # all 22 suites, about 100 s
 python tools/run_tests.py -v           # echo each program's output
 python tools/run_tests.py reg pipe     # substring filters on the suite name
 ```
@@ -75,7 +75,7 @@ It does two things: scans `src/` for `"src/"`-prefixed imports (fast, points at 
 exact file and line), then copies the modules flat into a temp `vendor/bhalu/`
 alongside `vendor/landlord/` and runs a smoke program that fits a model and
 transforms an array. bhalu 0.1.0 shipped 38 such imports across five modules and
-passed all 18 suites while being unimportable; this is the check that catches it.
+passed all 22 suites while being unimportable; this is the check that catches it.
 
 Run it before every publish. A package that fails here will publish successfully
 and then fail on the first `import` a user writes.

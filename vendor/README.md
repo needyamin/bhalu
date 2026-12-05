@@ -61,12 +61,12 @@ an upgrade is a reviewable diff rather than a blind copy-paste.
 3. `python tools/vendor_check.py stamp <path-to-landlord-checkout>` — records the new
    version and hashes. Commit this **in the same commit** as the files; a manifest
    that lags the tree is worse than no manifest.
-4. `python tools/run_tests.py` — all 18 suites must pass unchanged.
+4. `python tools/run_tests.py` — all 22 suites must pass unchanged.
 5. `spid3r run benchmarks/run_benchmarks.mt > benchmarks/results.md` and commit the
    new table if timings moved materially.
 6. `python tools/gen_doc_html.py` so the published page carries the new numbers.
 
-The version floor is declared in `spider.toml` (`landlord = { version = "^0.4.1" }`).
+The version floor is declared in `spider.toml` (`landlord = { version = "^0.5.0" }`).
 Keep it in step with the manifest: the floor is what a package manager reads, the
 manifest is what the vendored tree actually is.
 
@@ -75,3 +75,25 @@ manifest is what the vendored tree actually is.
 > inside this project. Upgrading the sibling package therefore does nothing for `ml`;
 > only re-stamping `vendor/` does.
 
+## Upgrade log
+
+### 0.4.1 -> 0.5.0 (2026-12-05)
+
+21 -> 30 files. The nine new modules (`creation`, `advanced`, `ufunc`, `aggx`,
+`random`, `linalgx`, `fftx`, `poly`, `npyio`) are vendored because `lib.mt`
+imports them; `ml` itself calls none of them, so they cost tree size, not risk.
+
+Observable behaviour that changed upstream, and whether `ml` cares:
+
+| upstream change | does `ml` use it? |
+|---|---|
+| `fft`/`ifft`/`fft2` no longer return the conjugate for even n >= 4 | no (`grep fft src/` is empty) |
+| `degrees`/`radians` conversion factors were swapped, now correct | no |
+| `modulo` is floor-based, not C `fmod` | no |
+| `digitize` returns 1-based bins | no |
+| `dtype_of()` returns numpy names (`"float64"`, not `"float"`) | no (`ml` never calls it) |
+| `MT19937.random()` builds 53-bit doubles | no (`ml`'s RandomState rides `rand.mt`, untouched) |
+| `NDArray` gained an optional 4th field `dname` | **compatible** — all 158 `new NDArray(...)` call sites pass 3 args and `.dtype` still reports the storage kind |
+
+So the upgrade is a safety win (0.4.x carried the defects above) with no
+source changes required in `ml`: 22/22 suites passed on the first run.

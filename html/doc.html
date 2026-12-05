@@ -247,7 +247,7 @@
     <div class="stat"><b>178</b><span>classes</span></div>
     <div class="stat"><b>395</b><span>functions</span></div>
     <div class="stat"><b>19</b><span>modules</span></div>
-    <div class="stat"><b>44,157</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>44,211</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -1737,7 +1737,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Preprocessing</h3>
       <span class="file">src/preprocessing.mt</span>
-      <span class="mc">24 classes · 4 functions · 3198 lines</span>
+      <span class="mc">24 classes · 4 functions · 3208 lines</span>
     </div>
     <p class="mdesc">scalers, encoders, imputers, feature construction.</p>
     <table class="cat">
@@ -1920,7 +1920,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Regression</h3>
       <span class="file">src/regression.mt</span>
-      <span class="mc">30 classes · 6 functions · 5181 lines</span>
+      <span class="mc">30 classes · 6 functions · 5183 lines</span>
     </div>
     <p class="mdesc">continuous-target estimators.</p>
     <table class="cat">
@@ -2145,7 +2145,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Classification</h3>
       <span class="file">src/classification.mt</span>
-      <span class="mc">27 classes · 4 functions · 5596 lines</span>
+      <span class="mc">27 classes · 4 functions · 5601 lines</span>
     </div>
     <p class="mdesc">discrete-target estimators.</p>
     <table class="cat">
@@ -2587,7 +2587,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Forecasting</h3>
       <span class="file">src/forecast.mt</span>
-      <span class="mc">2 classes · 1 functions · 732 lines</span>
+      <span class="mc">2 classes · 1 functions · 740 lines</span>
     </div>
     <p class="mdesc">exponential smoothing and ARIMA time-series models.</p>
     <table class="cat">
@@ -3032,7 +3032,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Model selection</h3>
       <span class="file">src/model_selection.mt</span>
-      <span class="mc">14 classes · 33 functions · 2432 lines</span>
+      <span class="mc">14 classes · 33 functions · 2440 lines</span>
     </div>
     <p class="mdesc">splitters, cross-validation, search.</p>
     <table class="cat">
@@ -4279,43 +4279,43 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <table class="bench">
       <thead><tr><th>model</th><th>n</th><th>d</th><th>fit (ms)</th><th>predict (ms)</th></tr></thead>
       <tbody>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">200</td><td class="num">8</td><td class="num">2.5</td><td class="num">2.4</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">200</td><td class="num">8</td><td class="num">6.6</td><td class="num">2.2</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">200</td><td class="num">8</td><td class="num">52.9</td><td class="num">4.1</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">200</td><td class="num">8</td><td class="num">3.0</td><td class="num">655.8</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">200</td><td class="num">8</td><td class="num">26.9</td><td class="num">3.1</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">500</td><td class="num">8</td><td class="num">6.1</td><td class="num">5.9</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">500</td><td class="num">8</td><td class="num">15.7</td><td class="num">5.3</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">500</td><td class="num">8</td><td class="num">156.1</td><td class="num">9.7</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">500</td><td class="num">8</td><td class="num">6.1</td><td class="num">4606.3</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">500</td><td class="num">8</td><td class="num">68.2</td><td class="num">8.2</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">1000</td><td class="num">8</td><td class="num">12.8</td><td class="num">12.4</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">1000</td><td class="num">8</td><td class="num">30.8</td><td class="num">11.6</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">362.9</td><td class="num">21.4</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">13.6</td><td class="num">19046.3</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">137.8</td><td class="num">16.3</td></tr>
-      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">2000</td><td class="num">8</td><td class="num">25.5</td><td class="num">25.0</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">2000</td><td class="num">8</td><td class="num">62.8</td><td class="num">23.3</td></tr>
-      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">764.1</td><td class="num">43.6</td></tr>
-      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">26.1</td><td class="num">78123.7</td></tr>
-      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">268.8</td><td class="num">32.3</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">200</td><td class="num">8</td><td class="num">2.4</td><td class="num">2.1</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">200</td><td class="num">8</td><td class="num">5.7</td><td class="num">2.1</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">200</td><td class="num">8</td><td class="num">39.8</td><td class="num">3.8</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">200</td><td class="num">8</td><td class="num">2.3</td><td class="num">567.0</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">200</td><td class="num">8</td><td class="num">27.4</td><td class="num">2.7</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">500</td><td class="num">8</td><td class="num">5.7</td><td class="num">5.3</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">500</td><td class="num">8</td><td class="num">13.6</td><td class="num">5.1</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">500</td><td class="num">8</td><td class="num">126.2</td><td class="num">9.5</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">500</td><td class="num">8</td><td class="num">5.6</td><td class="num">3581.5</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">500</td><td class="num">8</td><td class="num">65.3</td><td class="num">6.6</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">1000</td><td class="num">8</td><td class="num">11.3</td><td class="num">10.8</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">1000</td><td class="num">8</td><td class="num">27.0</td><td class="num">10.4</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">248.1</td><td class="num">19.2</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">11.3</td><td class="num">15209.5</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">1000</td><td class="num">8</td><td class="num">136.1</td><td class="num">13.3</td></tr>
+      <tr class="hit"><td><code>StandardScaler</code></td><td class="num">2000</td><td class="num">8</td><td class="num">22.5</td><td class="num">21.7</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">2000</td><td class="num">8</td><td class="num">54.0</td><td class="num">20.6</td></tr>
+      <tr class="hit"><td><code>DecisionTreeRegressor(depth 6)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">536.7</td><td class="num">38.7</td></tr>
+      <tr class="hit"><td><code>KNeighborsRegressor(k=5)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">22.3</td><td class="num">65103.0</td></tr>
+      <tr class="hit"><td><code>PCA(3)</code></td><td class="num">2000</td><td class="num">8</td><td class="num">272.4</td><td class="num">27.5</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">4</td><td class="num">7.4</td><td class="num">3.9</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">4</td><td class="num">2.9</td><td class="num">11.6</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">16</td><td class="num">55.1</td><td class="num">13.3</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">16</td><td class="num">13.8</td><td class="num">142.1</td></tr>
-      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">64</td><td class="num">681.4</td><td class="num">50.4</td></tr>
-      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">64</td><td class="num">106.4</td><td class="num">2866.2</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">4</td><td class="num">6.5</td><td class="num">3.6</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">4</td><td class="num">2.8</td><td class="num">11.7</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">16</td><td class="num">47.4</td><td class="num">12.1</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">16</td><td class="num">13.0</td><td class="num">145.6</td></tr>
+      <tr class="hit"><td><code>Ridge</code></td><td class="num">600</td><td class="num">64</td><td class="num">586.5</td><td class="num">46.9</td></tr>
+      <tr class="hit"><td><code>PolynomialFeatures(2)</code></td><td class="num">600</td><td class="num">64</td><td class="num">87.0</td><td class="num">3199.9</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>RandomForestRegressor(25)</code></td><td class="num">800</td><td class="num">6</td><td class="num">7118.6</td><td class="num">190.7</td></tr>
-      <tr class="hit"><td><code>LogisticRegression</code></td><td class="num">800</td><td class="num">6</td><td class="num">130.5</td><td class="num">7.5</td></tr>
-      <tr class="hit"><td><code>KNeighborsClassifier(k=5)</code></td><td class="num">800</td><td class="num">6</td><td class="num">15.1</td><td class="num">10748.8</td></tr>
-      <tr class="hit"><td><code>DecisionTreeClassifier(depth 6)</code></td><td class="num">800</td><td class="num">6</td><td class="num">188.4</td><td class="num">14.0</td></tr>
-      <tr class="hit"><td><code>KMeans(k=5, n_init=3)</code></td><td class="num">600</td><td class="num">2</td><td class="num">230.4</td><td class="num">16.2</td></tr>
-      <tr class="hit"><td><code>DBSCAN(eps=0.6, min=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">1726.8</td><td class="num">0.0</td></tr>
-      <tr class="hit"><td><code>AgglomerativeClustering(k=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">6930.1</td><td class="num">0.0</td></tr>
+      <tr class="hit"><td><code>RandomForestRegressor(25)</code></td><td class="num">800</td><td class="num">6</td><td class="num">5378.1</td><td class="num">194.4</td></tr>
+      <tr class="hit"><td><code>LogisticRegression</code></td><td class="num">800</td><td class="num">6</td><td class="num">115.9</td><td class="num">7.1</td></tr>
+      <tr class="hit"><td><code>KNeighborsClassifier(k=5)</code></td><td class="num">800</td><td class="num">6</td><td class="num">13.4</td><td class="num">9043.0</td></tr>
+      <tr class="hit"><td><code>DecisionTreeClassifier(depth 6)</code></td><td class="num">800</td><td class="num">6</td><td class="num">144.7</td><td class="num">12.8</td></tr>
+      <tr class="hit"><td><code>KMeans(k=5, n_init=3)</code></td><td class="num">600</td><td class="num">2</td><td class="num">226.3</td><td class="num">17.2</td></tr>
+      <tr class="hit"><td><code>DBSCAN(eps=0.6, min=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">1635.1</td><td class="num">0.0</td></tr>
+      <tr class="hit"><td><code>AgglomerativeClustering(k=5)</code></td><td class="num">600</td><td class="num">2</td><td class="num">7014.3</td><td class="num">0.0</td></tr>
       <tr class="sep"><td colspan="5"></td></tr>
-      <tr class="hit"><td><code>IsolationForest(100 trees)</code></td><td class="num">800</td><td class="num">4</td><td class="num">961.1</td><td class="num">430.0</td></tr>
+      <tr class="hit"><td><code>IsolationForest(100 trees)</code></td><td class="num">800</td><td class="num">4</td><td class="num">794.8</td><td class="num">328.7</td></tr>
       </tbody>
     </table>
   <p><b>Reading it.</b> Linear-in-<code>n</code> models (ridge, logistic, a single tree, histogram
@@ -4611,7 +4611,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>178 classes · 395 functions · 44,157 lines</span>
+  <span>178 classes · 395 functions · 44,211 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

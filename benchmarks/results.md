@@ -6,41 +6,41 @@ the training matrix unless stated otherwise.
 
 | model                          | n      | d     | fit (ms) | predict (ms) |
 |--------------------------------|--------|-------|----------|--------------|
-| StandardScaler                |    200 |     8 |      2.5 |      2.4 |
-| Ridge                         |    200 |     8 |      6.6 |      2.2 |
-| DecisionTreeRegressor(depth 6)|    200 |     8 |     52.9 |      4.1 |
-| KNeighborsRegressor(k=5)      |    200 |     8 |      3.0 |    655.8 |
-| PCA(3)                        |    200 |     8 |     26.9 |      3.1 |
-| StandardScaler                |    500 |     8 |      6.1 |      5.9 |
-| Ridge                         |    500 |     8 |     15.7 |      5.3 |
-| DecisionTreeRegressor(depth 6)|    500 |     8 |    156.1 |      9.7 |
-| KNeighborsRegressor(k=5)      |    500 |     8 |      6.1 |   4606.3 |
-| PCA(3)                        |    500 |     8 |     68.2 |      8.2 |
-| StandardScaler                |   1000 |     8 |     12.8 |     12.4 |
-| Ridge                         |   1000 |     8 |     30.8 |     11.6 |
-| DecisionTreeRegressor(depth 6)|   1000 |     8 |    362.9 |     21.4 |
-| KNeighborsRegressor(k=5)      |   1000 |     8 |     13.6 |  19046.3 |
-| PCA(3)                        |   1000 |     8 |    137.8 |     16.3 |
-| StandardScaler                |   2000 |     8 |     25.5 |     25.0 |
-| Ridge                         |   2000 |     8 |     62.8 |     23.3 |
-| DecisionTreeRegressor(depth 6)|   2000 |     8 |    764.1 |     43.6 |
-| KNeighborsRegressor(k=5)      |   2000 |     8 |     26.1 |  78123.7 |
-| PCA(3)                        |   2000 |     8 |    268.8 |     32.3 |
+| StandardScaler                |    200 |     8 |      2.4 |      2.1 |
+| Ridge                         |    200 |     8 |      5.7 |      2.1 |
+| DecisionTreeRegressor(depth 6)|    200 |     8 |     39.8 |      3.8 |
+| KNeighborsRegressor(k=5)      |    200 |     8 |      2.3 |    567.0 |
+| PCA(3)                        |    200 |     8 |     27.4 |      2.7 |
+| StandardScaler                |    500 |     8 |      5.7 |      5.3 |
+| Ridge                         |    500 |     8 |     13.6 |      5.1 |
+| DecisionTreeRegressor(depth 6)|    500 |     8 |    126.2 |      9.5 |
+| KNeighborsRegressor(k=5)      |    500 |     8 |      5.6 |   3581.5 |
+| PCA(3)                        |    500 |     8 |     65.3 |      6.6 |
+| StandardScaler                |   1000 |     8 |     11.3 |     10.8 |
+| Ridge                         |   1000 |     8 |     27.0 |     10.4 |
+| DecisionTreeRegressor(depth 6)|   1000 |     8 |    248.1 |     19.2 |
+| KNeighborsRegressor(k=5)      |   1000 |     8 |     11.3 |  15209.5 |
+| PCA(3)                        |   1000 |     8 |    136.1 |     13.3 |
+| StandardScaler                |   2000 |     8 |     22.5 |     21.7 |
+| Ridge                         |   2000 |     8 |     54.0 |     20.6 |
+| DecisionTreeRegressor(depth 6)|   2000 |     8 |    536.7 |     38.7 |
+| KNeighborsRegressor(k=5)      |   2000 |     8 |     22.3 |  65103.0 |
+| PCA(3)                        |   2000 |     8 |    272.4 |     27.5 |
 |                                |        |       |          |              |
-| Ridge                         |    600 |     4 |      7.4 |      3.9 |
-| PolynomialFeatures(2)         |    600 |     4 |      2.9 |     11.6 |
-| Ridge                         |    600 |    16 |     55.1 |     13.3 |
-| PolynomialFeatures(2)         |    600 |    16 |     13.8 |    142.1 |
-| Ridge                         |    600 |    64 |    681.4 |     50.4 |
-| PolynomialFeatures(2)         |    600 |    64 |    106.4 |   2866.2 |
+| Ridge                         |    600 |     4 |      6.5 |      3.6 |
+| PolynomialFeatures(2)         |    600 |     4 |      2.8 |     11.7 |
+| Ridge                         |    600 |    16 |     47.4 |     12.1 |
+| PolynomialFeatures(2)         |    600 |    16 |     13.0 |    145.6 |
+| Ridge                         |    600 |    64 |    586.5 |     46.9 |
+| PolynomialFeatures(2)         |    600 |    64 |     87.0 |   3199.9 |
 |                                |        |       |          |              |
-| RandomForestRegressor(25)     |    800 |     6 |   7118.6 |    190.7 |
-| LogisticRegression            |    800 |     6 |    130.5 |      7.5 |
-| KNeighborsClassifier(k=5)     |    800 |     6 |     15.1 |  10748.8 |
-| DecisionTreeClassifier(depth 6)|    800 |     6 |    188.4 |     14.0 |
-| KMeans(k=5, n_init=3)         |    600 |     2 |    230.4 |     16.2 |
-| DBSCAN(eps=0.6, min=5)        |    600 |     2 |   1726.8 |      0.0 |
-| AgglomerativeClustering(k=5)  |    600 |     2 |   6930.1 |      0.0 |
+| RandomForestRegressor(25)     |    800 |     6 |   5378.1 |    194.4 |
+| LogisticRegression            |    800 |     6 |    115.9 |      7.1 |
+| KNeighborsClassifier(k=5)     |    800 |     6 |     13.4 |   9043.0 |
+| DecisionTreeClassifier(depth 6)|    800 |     6 |    144.7 |     12.8 |
+| KMeans(k=5, n_init=3)         |    600 |     2 |    226.3 |     17.2 |
+| DBSCAN(eps=0.6, min=5)        |    600 |     2 |   1635.1 |      0.0 |
+| AgglomerativeClustering(k=5)  |    600 |     2 |   7014.3 |      0.0 |
 |                                |        |       |          |              |
-| IsolationForest(100 trees)    |    800 |     4 |    961.1 |    430.0 |
+| IsolationForest(100 trees)    |    800 |     4 |    794.8 |    328.7 |
 

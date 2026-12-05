@@ -216,7 +216,7 @@ fn fft_core(re: list, im: list, inverse: bool) {
             let k = 0;
             while k < half {
                 let wr = mf.m_cos(ang * float(k));
-                let wi = mf.m_sin(ang * float(k));
+                let wi = -mf.m_sin(ang * float(k));
                 let a_idx = step_i + k;
                 let b_idx = a_idx + half;
                 let xr = re[b_idx] * wr - im[b_idx] * wi;
@@ -837,7 +837,7 @@ fn manip_roll(a, shift: int, axis: int) -> NDArray {
 }
 
 // Complex FFT of any length; falls back to Bluestein's chirp-z algorithm.
-fn fft_any(re: list, im: list) -> list {
+public fn fft_any(re: list, im: list) -> list {
     let n = len(re);
     if n == 0 {
         return list(list(), list());

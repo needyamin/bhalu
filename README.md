@@ -40,7 +40,7 @@ Everything is written in Spid3r, on flat float arrays, and runs on the Spid3r VM
 spkg install ml
 ```
 
-`ml` depends on `landlord ^0.4.1` (declared in `spider.toml`), which `spkg` resolves for you.
+`ml` depends on `landlord ^0.5.0` (declared in `spider.toml`), which `spkg` resolves for you.
 
 ### Working from a checkout
 

@@ -12,8 +12,10 @@ targets = ["windows", "linux", "macos"]
 bhalu = "src/cli.mt"
 
 [dependencies]
-# Caret, not ">=": landlord is pre-1.0, so ^0.4.1 means "0.4.x and nothing else".
-# ">=0.4.0" would let a breaking 0.5.0 be pulled into every install of bhalu.
-# 0.4.1 is the floor because 0.4.0 breaks on Spid3r 1.5.5 (type_of(instance)
-# now returns the class name, which landlord's is_array depended on).
-landlord = { version = "^0.4.1" }
+# Caret, not ">=": landlord is pre-1.0, so ^0.5.0 means "0.5.x and nothing else".
+# ">=0.4.0" would let a breaking 0.6.0 be pulled into every install of bhalu.
+# 0.5.0 is the floor because it is what vendor/landlord is stamped against, and
+# because 0.4.x carried five numeric defects (conjugate FFTs for even n >= 4,
+# swapped degrees/radians, truncating modulo, off-by-one digitize, a 32-bit
+# MT19937 double) that bhalu would otherwise keep shipping.
+landlord = { version = "^0.5.0" }
