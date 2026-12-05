@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPID3R ML 0.1.0 — documentation</title>
-<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 178 classes, 395 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
+<meta name="description" content="SPID3R ML: a scikit-learn-shaped machine learning framework for the Spid3r language. 178 classes, 400 functions, estimators, pipelines, model selection, explainability and a code-free model format.">
 <style>
   :root{
     color-scheme: light;
@@ -239,15 +239,15 @@
   <p class="eyebrow">Spid3r package · machine learning</p>
   <h1>Machine learning that behaves like <em>a library</em>, not a script collection.</h1>
   <p class="lede">A scikit-learn-shaped framework for the Spid3r language: 178 classes,
-  395 module functions, one estimator protocol, and a code-free model format.
+  400 module functions, one estimator protocol, and a code-free model format.
   Every numeric routine — solves, factorisations, decompositions, quantiles — is delegated
   to <b>landlord</b>; this package contributes estimators, validation and glue.</p>
 
   <div class="stats">
     <div class="stat"><b>178</b><span>classes</span></div>
-    <div class="stat"><b>395</b><span>functions</span></div>
+    <div class="stat"><b>400</b><span>functions</span></div>
     <div class="stat"><b>19</b><span>modules</span></div>
-    <div class="stat"><b>44,211</b><span>lines of Spid3r</span></div>
+    <div class="stat"><b>45,054</b><span>lines of Spid3r</span></div>
     <div class="stat"><b>21</b><span>figure types</span></div>
     <div class="stat"><b>18</b><span>test suites</span></div>
     <div class="stat"><b>33</b><span>selftest checks</span></div>
@@ -1547,7 +1547,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Core</h3>
       <span class="file">src/core.mt</span>
-      <span class="mc">6 classes · 27 functions · 2118 lines</span>
+      <span class="mc">6 classes · 32 functions · 2239 lines</span>
     </div>
     <p class="mdesc">validation and the estimator hierarchy.</p>
     <table class="cat">
@@ -1591,10 +1591,35 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       </tr>
       </tbody>
     </table>
-    <p class="fnh">27 module functions</p>
+    <p class="fnh">32 module functions</p>
     <table class="cat fn">
       <thead><tr><th>Function</th><th>Returns</th><th>What it does</th></tr></thead>
       <tbody>
+      <tr class="hit">
+        <td class="ctor"><code>frame_to_2d(df, who: string)</code></td>
+        <td class="base">—</td>
+        <td class="note">Numeric feature matrix out of a landlord `DataFrame`, columns in `col_names` order.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>feature_names_from(X)</code></td>
+        <td class="base">—</td>
+        <td class="note">The column names `X` carries, or null when it carries none.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>note_feature_names(est, X)</code></td>
+        <td class="base">—</td>
+        <td class="note">Record the column names a fit saw on the estimator itself.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>warm_seed(seed, offset: int)</code></td>
+        <td class="base">—</td>
+        <td class="note">Seed for a warm_start continuation.</td>
+      </tr>
+      <tr class="hit">
+        <td class="ctor"><code>should_warm_start(est, d: int)</code></td>
+        <td class="base">bool</td>
+        <td class="note">True when `fit` should extend a previous fit instead of rebuilding it.</td>
+      </tr>
       <tr class="hit">
         <td class="ctor"><code>to_2d(X, who: string)</code></td>
         <td class="base">—</td>
@@ -1737,7 +1762,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Preprocessing</h3>
       <span class="file">src/preprocessing.mt</span>
-      <span class="mc">24 classes · 4 functions · 3208 lines</span>
+      <span class="mc">24 classes · 4 functions · 3268 lines</span>
     </div>
     <p class="mdesc">scalers, encoders, imputers, feature construction.</p>
     <table class="cat">
@@ -1920,7 +1945,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Regression</h3>
       <span class="file">src/regression.mt</span>
-      <span class="mc">30 classes · 6 functions · 5183 lines</span>
+      <span class="mc">30 classes · 6 functions · 5299 lines</span>
     </div>
     <p class="mdesc">continuous-target estimators.</p>
     <table class="cat">
@@ -2001,19 +2026,19 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">RandomForestRegressor</code></td>
         <td class="base">BaseRegressor</td>
-        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="squared_error", oob_score=false, random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="squared_error", oob_score=false, random_state=null, warm_start=false</code></td>
         <td class="note">Random forest for regression: bagged CART trees with per-node feature subsampling.</td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">ExtraTreesRegressor</code></td>
         <td class="base">BaseRegressor</td>
-        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, random_state=null, warm_start=false</code></td>
         <td class="note">Extremely randomised trees: random feature *and* random threshold at every node.</td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">GradientBoostingRegressor</code></td>
         <td class="base">BaseRegressor</td>
-        <td class="ctor"><code>n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, loss="squared_error", random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, loss="squared_error", random_state=null, warm_start=false</code></td>
         <td class="note">Gradient boosting for regression (Friedman's gradient boosting machine).</td>
       </tr>
       <tr class="hit">
@@ -2145,7 +2170,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Classification</h3>
       <span class="file">src/classification.mt</span>
-      <span class="mc">27 classes · 4 functions · 5601 lines</span>
+      <span class="mc">27 classes · 4 functions · 5719 lines</span>
     </div>
     <p class="mdesc">discrete-target estimators.</p>
     <table class="cat">
@@ -2190,19 +2215,19 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">RandomForestClassifier</code></td>
         <td class="base">BaseClassifier</td>
-        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="gini", class_weight=null, random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="gini", class_weight=null, random_state=null, warm_start=false</code></td>
         <td class="note">Random forest for classification.</td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">ExtraTreesClassifier</code></td>
         <td class="base">BaseClassifier</td>
-        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, class_weight=null, random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, class_weight=null, random_state=null, warm_start=false</code></td>
         <td class="note">Extremely randomised tree ensemble for classification.</td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">GradientBoostingClassifier</code></td>
         <td class="base">BaseClassifier</td>
-        <td class="ctor"><code>n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, random_state=null</code></td>
+        <td class="ctor"><code>n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, random_state=null, warm_start=false</code></td>
         <td class="note">Gradient boosting for classification with multinomial deviance.</td>
       </tr>
       <tr class="hit">
@@ -2346,7 +2371,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Clustering</h3>
       <span class="file">src/cluster.mt</span>
-      <span class="mc">15 classes · 24 functions · 3723 lines</span>
+      <span class="mc">15 classes · 24 functions · 3738 lines</span>
     </div>
     <p class="mdesc">unsupervised partitioning.</p>
     <table class="cat">
@@ -2556,7 +2581,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Neighbors</h3>
       <span class="file">src/neighbors.mt</span>
-      <span class="mc">3 classes · 0 functions · 380 lines</span>
+      <span class="mc">3 classes · 0 functions · 383 lines</span>
     </div>
     <p class="mdesc">nearest-neighbour queries and radius estimators.</p>
     <table class="cat">
@@ -2623,7 +2648,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Ensemble</h3>
       <span class="file">src/ensemble.mt</span>
-      <span class="mc">10 classes · 11 functions · 1540 lines</span>
+      <span class="mc">10 classes · 11 functions · 1572 lines</span>
     </div>
     <p class="mdesc">voting, bagging, stacking, boosting.</p>
     <table class="cat">
@@ -2632,13 +2657,13 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
       <tr class="hit">
         <td><code class="clsname">BaggingClassifier</code></td>
         <td class="base">BaseClassifier</td>
-        <td class="ctor"><code>base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null</code></td>
+        <td class="ctor"><code>base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null, warm_start=false</code></td>
         <td class="note">Bootstrap aggregation over arbitrary classifiers.</td>
       </tr>
       <tr class="hit">
         <td><code class="clsname">BaggingRegressor</code></td>
         <td class="base">BaseRegressor</td>
-        <td class="ctor"><code>base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null</code></td>
+        <td class="ctor"><code>base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null, warm_start=false</code></td>
         <td class="note">Bootstrap aggregation over arbitrary regressors.</td>
       </tr>
       <tr class="hit">
@@ -2757,7 +2782,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Decomposition</h3>
       <span class="file">src/decomposition.mt</span>
-      <span class="mc">10 classes · 9 functions · 2001 lines</span>
+      <span class="mc">10 classes · 9 functions · 2011 lines</span>
     </div>
     <p class="mdesc">linear and manifold dimensionality reduction.</p>
     <table class="cat">
@@ -2876,7 +2901,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Feature engineering</h3>
       <span class="file">src/feature.mt</span>
-      <span class="mc">11 classes · 15 functions · 1589 lines</span>
+      <span class="mc">11 classes · 15 functions · 1612 lines</span>
     </div>
     <p class="mdesc">scoring, selection, importance.</p>
     <table class="cat">
@@ -3032,7 +3057,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Model selection</h3>
       <span class="file">src/model_selection.mt</span>
-      <span class="mc">14 classes · 33 functions · 2440 lines</span>
+      <span class="mc">14 classes · 33 functions · 2445 lines</span>
     </div>
     <p class="mdesc">splitters, cross-validation, search.</p>
     <table class="cat">
@@ -3315,7 +3340,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Metrics</h3>
       <span class="file">src/metrics.mt</span>
-      <span class="mc">0 classes · 78 functions · 2175 lines</span>
+      <span class="mc">0 classes · 78 functions · 2389 lines</span>
     </div>
     <p class="mdesc">classification, regression and clustering scores.</p>
     <p class="fnh">78 module functions</p>
@@ -3719,7 +3744,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Anomaly detection</h3>
       <span class="file">src/anomaly.mt</span>
-      <span class="mc">10 classes · 15 functions · 1793 lines</span>
+      <span class="mc">10 classes · 15 functions · 1803 lines</span>
     </div>
     <p class="mdesc">outlier and novelty detectors.</p>
     <table class="cat">
@@ -3803,7 +3828,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Pipelines</h3>
       <span class="file">src/pipeline.mt</span>
-      <span class="mc">5 classes · 15 functions · 1449 lines</span>
+      <span class="mc">5 classes · 15 functions · 1532 lines</span>
     </div>
     <p class="mdesc">composition, caching, column routing.</p>
     <table class="cat">
@@ -3892,7 +3917,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Explainability</h3>
       <span class="file">src/explain.mt</span>
-      <span class="mc">0 classes · 15 functions · 1030 lines</span>
+      <span class="mc">0 classes · 15 functions · 1047 lines</span>
     </div>
     <p class="mdesc">importance, SHAP, LIME, partial dependence.</p>
     <p class="fnh">14 module functions <small>(1 internal helpers not listed)</small></p>
@@ -4053,7 +4078,7 @@ println(string(back.predict(Xte).data[0]));      <span class="c">// identical to
     <div class="mh">
       <h3>Neural</h3>
       <span class="file">src/neural.mt</span>
-      <span class="mc">4 classes · 0 functions · 1021 lines</span>
+      <span class="mc">4 classes · 0 functions · 1022 lines</span>
     </div>
     <p class="mdesc">a character-level transformer trained from scratch.</p>
     <table class="cat">
@@ -4611,7 +4636,7 @@ python tools/gen_doc_html.py    <span class="c"># html/doc.html</span></code></p
 <footer>
   <span><b>SPID3R ML</b> v0.1.0</span>
   <span>MIT</span>
-  <span>178 classes · 395 functions · 44,211 lines</span>
+  <span>178 classes · 400 functions · 45,054 lines</span>
   <span>numerical backend: landlord 0.4.0</span>
   <span>generated by tools/gen_doc_html.py</span>
 </footer>

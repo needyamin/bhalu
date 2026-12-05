@@ -375,7 +375,14 @@ public class Pipeline extends BaseEstimator {
                 self._misses += 1;
             }
             let t0 = now_ms();
-            let out = est.fit_transform(cur, y);
+            // The first step sees the caller's X, not the normalised matrix:
+            // a landlord DataFrame carries column names that ColumnTransformer
+            // needs for string selectors. Later steps consume arrays only.
+            let step_X = cur;
+            if i == 0 {
+                step_X = X;
+            }
+            let out = est.fit_transform(step_X, y);
             cur = core.check_X("Pipeline.fit[" + st["name"] + "]", out);
             if use_cache {
                 self.memory[key] = map("out", u.clone_array(cur), "est", est);
@@ -469,6 +476,36 @@ public class Pipeline extends BaseEstimator {
             i -= 1;
         }
         return cur;
+    }
+
+    /// Names of the columns the transformer stages produce.
+    ///
+    /// Delegates to the last transformer step, so a `ColumnTransformer` fed a
+    /// landlord `Frame` hands back the frame's own column names (prefixed per
+    /// step) instead of synthesised `x0 …`. A pipeline with no transformer
+    /// step reports the names it was fitted with.
+    public fn get_feature_names_out(self, input_features = null) -> list {
+        if not self._fitted {
+            throw "Pipeline.get_feature_names_out: call fit() first";
+        }
+        if self.n_transform_steps_ > 0 {
+            let last = self.steps[self.n_transform_steps_ - 1]["est"];
+            return last.get_feature_names_out(input_features);
+        }
+        let out = list();
+        let src = input_features;
+        if src == null {
+            src = self.feature_names_in_;
+        }
+        if src != null and len(src) == self.n_features_in_ {
+            return u.copy_list_plain(src);
+        }
+        let i = 0;
+        while i < self.n_features_in_ {
+            out.push("x" + string(i));
+            i += 1;
+        }
+        return out;
     }
 
     /// Flattened `step__param` view plus the pipeline's own parameters.
@@ -781,13 +818,16 @@ public class FeatureUnion extends BaseTransformer {
         return out;
     }
 
-    public fn get_feature_names_out(self) -> list {
+    /// Column names are derived from the fitted sub-transformers; an outer
+    /// container's `input_features` is ignored because the union resolved its
+    /// own selectors against the names it was fitted with.
+    public fn get_feature_names_out(self, input_features = null) -> list {
         let out = list();
         let i = 0;
         while i < len(self.transformers) {
             let st = self.transformers[i];
             let est = st["est"];
-            let names = est.get_feature_names_out();
+            let names = est.get_feature_names_out(self.feature_names_in_);
             let want = len(names);
             if i < len(self.widths_) {
                 want = self.widths_[i];
@@ -1063,13 +1103,42 @@ public class ColumnTransformer extends BaseTransformer {
         return out;
     }
 
-    public fn get_feature_names_out(self) -> list {
+    /// Names of the columns step `i`'s transformer was fitted on, so that it
+    /// can name its own outputs after the frame instead of after positions.
+    fn step_input_names(self, i: int) -> list {
+        let out = list();
+        let names_in = self.feature_names_in_;
+        if names_in == null or len(names_in) == 0 {
+            return null;
+        }
+        let cols = self.resolved_columns_[i];
+        let c = 0;
+        while c < len(cols) {
+            let ci = int(cols[c]);
+            if ci < len(names_in) {
+                out.push(names_in[ci]);
+            } else {
+                out.push("x" + string(ci));
+            }
+            c += 1;
+        }
+        return out;
+    }
+
+    /// Column names come from the fitted sub-transformers; an outer
+    /// container's `input_features` is ignored because the selectors were
+    /// already resolved against the names seen at fit time.
+    public fn get_feature_names_out(self, input_features = null) -> list {
         let out = list();
         let i = 0;
         while i < len(self.transformers) {
             let st = self.transformers[i];
             let est = st["est"];
-            let names = est.get_feature_names_out();
+            let sub = null;
+            if i < len(self.resolved_columns_) {
+                sub = self.step_input_names(i);
+            }
+            let names = est.get_feature_names_out(sub);
             let want = len(names);
             if i < len(self.output_widths_) {
                 want = self.output_widths_[i];
@@ -1339,8 +1408,12 @@ public class CachedTransformer extends BaseTransformer {
         return self.transformer.inverse_transform(X);
     }
 
-    public fn get_feature_names_out(self) -> list {
-        return self.transformer.get_feature_names_out();
+    public fn get_feature_names_out(self, input_features = null) -> list {
+        let src = input_features;
+        if src == null {
+            src = self.feature_names_in_;
+        }
+        return self.transformer.get_feature_names_out(src);
     }
 
     public fn cache_info(self) -> map {

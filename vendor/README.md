@@ -61,7 +61,7 @@ an upgrade is a reviewable diff rather than a blind copy-paste.
 3. `python tools/vendor_check.py stamp <path-to-landlord-checkout>` — records the new
    version and hashes. Commit this **in the same commit** as the files; a manifest
    that lags the tree is worse than no manifest.
-4. `python tools/run_tests.py` — all 22 suites must pass unchanged.
+4. `python tools/run_tests.py` — all 23 suites must pass unchanged.
 5. `spid3r run benchmarks/run_benchmarks.mt > benchmarks/results.md` and commit the
    new table if timings moved materially.
 6. `python tools/gen_doc_html.py` so the published page carries the new numbers.
@@ -96,4 +96,4 @@ Observable behaviour that changed upstream, and whether `ml` cares:
 | `NDArray` gained an optional 4th field `dname` | **compatible** — all 158 `new NDArray(...)` call sites pass 3 args and `.dtype` still reports the storage kind |
 
 So the upgrade is a safety win (0.4.x carried the defects above) with no
-source changes required in `ml`: 22/22 suites passed on the first run.
+source changes required in `ml`: all suites passed on the first run.

@@ -1,6 +1,6 @@
 # bhalu — integration & parity roadmap
 
-*Status 2026-12-05. This is the bhalu slice of the stack plan. The full
+*Status 2026-12-06. This is the bhalu slice of the stack plan. The full
 roadmap — including the runtime prerequisites this document depends on and the
 landlord-side phases — lives at
 [`landlord/docs/stack-roadmap.md`](https://github.com/needyamin/landlord/blob/main/docs/stack-roadmap.md).*
@@ -9,8 +9,8 @@ landlord-side phases — lives at
 
 | | today |
 |---|---|
-| surface | 22 modules, 341 functions, 178 classes |
-| suites | 22/22 |
+| surface | 22 modules, 346 functions, 178 classes |
+| suites | 23/23 |
 | vendored landlord | 0.5.0 (manifest-verified) |
 | registry | 0.3.1 published |
 
@@ -20,19 +20,31 @@ stacking/voting/blending, calibration, SMOTE, `IterativeImputer`,
 `TargetEncoder`), plus ARIMA/exponential smoothing and a real decoder-only
 transformer. The gaps are structural and performance-shaped, not algorithmic.
 
+## Landed since the roadmap was written
+
+| item | where it shows |
+|---|---|
+| **B1 DataFrame wiring** — every estimator takes a landlord `Frame`; `ColumnTransformer` selectors resolve by name; fitted models carry `feature_names_in_`; `get_feature_names_out()` derives from the frame, and a `Pipeline` delegates to its last transformer step so names survive the chain | `tests/test_frame.mt`, `examples/19_frame_pipeline.mt` |
+| **B2.1 multi-label metrics** — `hamming_loss`, micro/macro/weighted/samples PRF over indicator matrices | `tests/test_metrics.mt` |
+| **B2.2 `warm_start`** — forests, extra trees, gradient boosting and bagging extend an existing fit instead of rebuilding | `tests/test_ens.mt` |
+| **P0.4 cross-check harness** — a NumPy-derived differential harness for preprocessing and metrics | `tools/crosscheck_numpy.py` |
+
+The pipeline detail worth remembering: a `Pipeline` hands its **first** step the
+caller's object, not the normalised matrix it builds for the rest. That is what
+lets a `ColumnTransformer` at position 0 read a frame's column names — every
+later step only ever sees arrays.
+
 ## What is missing, and what it depends on
 
 ### Can ship now (no runtime work needed)
 
 | item | why it matters | effort |
 |---|---|---|
-| **DataFrame wiring** — landlord already has a DataFrame engine and bhalu ignores it. Estimators should accept a `Frame`, `ColumnTransformer` selectors should resolve by name, fitted models should carry feature names, and `get_feature_names_out()` should derive from the frame. | cheapest large ergonomics win in the entire stack | M+S |
-| multi-label metrics (`hamming_loss`, micro/macro/samples `f1`, label ranking) | `MultiOutputClassifier` cannot be scored properly today | M |
-| `warm_start` for trees, forests and boosting | refitting from scratch blocks incremental workflows | M |
 | `sample_weight` audit | support it wherever statistically meaningful; `get_params()` must tell the truth about which estimators have it | M |
 | tuned default hyper-parameters | defaults are reasonable, not tuned — needs a benchmark suite, not judgement | L |
 | ONNX / PMML export | today only the native text format | L |
-| a NumPy-derived cross-check harness | the 5-defect tool that exists for landlord does not exist here; preprocessing + metrics is the highest-value slice | M |
+| label-ranking losses (`coverage_error`, `label_ranking_loss`) | the remaining hole in multi-label scoring | S |
+| classifier chains | `MultiOutputClassifier` predicts each label independently | M |
 
 ### Blocked by the spid3r runtime
 
@@ -56,7 +68,7 @@ in pure Spid3r (slower than what exists); MCMC / GAM / mixed models / survival
 ## Definition of done for any item
 
 1. Implementation in `src/`, never in `vendor/` — vendor stays verbatim.
-2. All 22 suites green; the vendored landlord unchanged unless it is a
+2. All 23 suites green; the vendored landlord unchanged unless it is a
    documented upgrade.
 3. A cross-check or suite covering the new behaviour, so it cannot regress
    silently.

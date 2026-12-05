@@ -526,9 +526,21 @@ public class InteractionFeatures extends BaseTransformer {
 
     public fn get_feature_names_out(self, input_features = null) -> list {
         let out = list();
+        let src = input_features;
+        if src == null {
+            src = self.feature_names_in_;
+        }
         let i = 0;
         while i < len(self.pairs_) {
-            out.push("x" + string(self.pairs_[i][0]) + " * x" + string(self.pairs_[i][1]));
+            let a = "x" + string(self.pairs_[i][0]);
+            let b = "x" + string(self.pairs_[i][1]);
+            if src != null and self.pairs_[i][0] < len(src) {
+                a = string(src[self.pairs_[i][0]]);
+            }
+            if src != null and self.pairs_[i][1] < len(src) {
+                b = string(src[self.pairs_[i][1]]);
+            }
+            out.push(a + " * " + b);
             i += 1;
         }
         return out;

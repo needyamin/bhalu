@@ -275,11 +275,14 @@ files cannot be loaded.
 
 - **Feature names are metadata, not a column type.** `ColumnTransformer` accepts
   an optional `feature_names` argument and resolves string selectors by exact
-  match; every other estimator stays purely positional. Every estimator fitted
-  from a `DataFrame` now records `feature_names_in_`, which the importance
-  helpers use by default, but the model itself still trains on positional
-  columns (names never become a distinct type). There are no slice/glob/callable
-  selectors and no `verbose_feature_names_out` switch.
+  match; a landlord `DataFrame` supplies those names itself, so no estimator
+  needs to be told them. Every estimator fitted from a frame records
+  `feature_names_in_`, and the names travel down the pipeline:
+  `Pipeline.get_feature_names_out()` derives them from the fitted steps rather
+  than synthesising `x0 …`, and a sub-transformer of unchanged width names its
+  columns after the ones it received. The model itself still trains on
+  positional columns (names never become a distinct type), and there are no
+  slice/glob/callable selectors and no `verbose_feature_names_out` switch.
 - **Monotone constraints are tree-regressor only.** `DecisionTreeRegressor`
   enforces them exactly (split filter + bounds clipping). Ensembles and
   boosting build on residuals where per-tree constraints do not compose into a
@@ -350,12 +353,12 @@ its name suggests.
 | Missing | Consequence |
 |---|---|
 | Sparse matrices | dense only; a one-hot encoding of a high-cardinality column becomes a very large dense matrix |
-| Named columns beyond exact matching | a landlord `DataFrame` is accepted by every estimator and pipeline (`core.to_2d` builds the matrix from it, in `col_names` order, rejecting non-numeric columns by name). Every fitted model stores `feature_names_in_`, and `feature_importance` / `permutation_importance` fall back to it when `feature_names=` is omitted (an explicit argument still wins). Names remain positional metadata: selectors are exact string matches only — no slice/glob/callable selectors |
+| Named columns beyond exact matching | a landlord `DataFrame` is accepted by every estimator and pipeline (`core.to_2d` builds the matrix from it, in `col_names` order, rejecting non-numeric columns by name). Every fitted model stores `feature_names_in_`, `feature_importance` / `permutation_importance` fall back to it when `feature_names=` is omitted (an explicit argument still wins), and `Pipeline.get_feature_names_out()` derives output names from the fitted steps. Names remain positional metadata: selectors are exact string matches only — no slice/glob/callable selectors |
 | `warm_start` | supported on `RandomForest*`, `ExtraTrees*`, `GradientBoosting*`, `Bagging*` — a refit keeps the fitted estimators and adds/removes stages to reach `n_estimators`; `warm_start=false` rebuilds. `AdaBoost*` and `HistGradientBoosting*` still reset: their evolving sample-weight vector / bin-mapper state is not stored on the fitted model, so a continuation cannot be exact. `IncrementalPCA` and the SGD family are incremental by design |
 | Parallelism / `n_jobs` | single-threaded throughout |
 | GPU | none |
 | Online learning beyond SGD / `MiniBatchKMeans` / `IncrementalPCA` | batch fits only |
-| Multi-label metrics | `MultiOutputClassifier` produces independent predictions, but the metrics are single-label |
+| Multi-label metrics | `hamming_loss` and `precision_score` / `recall_score` / `f1_score` / `fbeta_score` with `average="micro"|"macro"|"weighted"|"samples"` accept 2-D indicator matrices. `MultiOutputClassifier` still predicts each label independently, so a label-correlation-aware model (classifier chains) does not exist, and label-ranking losses (`coverage_error`, `label_ranking_loss`) are absent |
 | ONNX / PMML export | only the native text format |
 | `sample_weight` on every estimator | supported where it is statistically meaningful; check `get_params()` |
 | Automatic hyper-parameter defaults tuned for real data | defaults are reasonable starting points, not tuned values |

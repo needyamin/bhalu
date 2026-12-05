@@ -71,25 +71,28 @@ which is why every module can be imported on its own.
 
 | Module | Lines | Classes | Responsibility |
 |---|---:|---:|---|
-| `utils.mt` | 1649 | 2 | `RandomState`, array construction and reshaping, distances, kernels, sampling, convergence checks, CV index generators |
-| `core.mt` | 1913 | 6 | input validation, the six base classes, weighted statistics, impurity functions, one-hot encoding |
-| `tree.mt` | 911 | 0 | the shared CART builder — a flat arena of `map`s, no per-node objects |
-| `preprocessing.mt` | 2657 | 22 | 7 scalers, 6 encoders, 4 imputers, 5 feature constructors |
-| `regression.mt` | 3343 | 20 | linear, penalised, robust, quantile, tree, forest, boosting, kernel, Gaussian-process regressors |
-| `classification.mt` | 5237 | 26 | linear, margin, tree, forest, boosting, naive Bayes, discriminant, multi-output, meta |
-| `cluster.mt` | 3622 | 15 | centroid, density, hierarchical, spectral, mixture, fuzzy |
-| `ensemble.mt` | 1539 | 10 | bagging, voting, stacking, blending, random subspace |
-| `decomposition.mt` | 2000 | 10 | PCA family, ICA, factor analysis, NMF, random projection, feature agglomeration |
-| `feature.mt` | 1588 | 11 | scorers, filters, wrappers, importance |
-| `model_selection.mt` | 1609 | 10 | splitters, CV iterators, four search strategies, learning curves |
-| `metrics.mt` | 1717 | 0 | 40+ classification, regression and clustering scores |
-| `anomaly.mt` | 1672 | 9 | isolation forest, LOF, one-class SVM, robust covariance, histogram, copula, distance |
-| `pipeline.mt` | 1410 | 5 | `Pipeline`, `FeatureUnion`, `ColumnTransformer`, caching, `step__param` nesting |
-| `explain.mt` | 1029 | 0 | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
-| `persistence.mt` | 846 | 0 | versioned, checksummed, code-free text format |
+| `utils.mt` | 1698 | 2 | `RandomState`, array construction and reshaping, distances, kernels, sampling, convergence checks, CV index generators |
+| `core.mt` | 2238 | 6 | input validation, the six base classes, weighted statistics, impurity functions, one-hot encoding, `DataFrame` intake |
+| `tree.mt` | 975 | 0 | the shared CART builder — a flat arena of `map`s, no per-node objects |
+| `preprocessing.mt` | 3267 | 24 | 7 scalers, 7 encoders, 4 imputers, feature constructors |
+| `regression.mt` | 5298 | 30 | linear, penalised, robust, quantile, tree, forest, boosting, kernel, Gaussian-process regressors |
+| `classification.mt` | 5718 | 27 | linear, margin, tree, forest, boosting, naive Bayes, discriminant, multi-output, meta |
+| `cluster.mt` | 3737 | 15 | centroid, density, hierarchical, spectral, mixture, fuzzy |
+| `ensemble.mt` | 1571 | 10 | bagging, voting, stacking, blending, random subspace |
+| `decomposition.mt` | 2010 | 10 | PCA family, ICA, factor analysis, NMF, random projection, feature agglomeration |
+| `feature.mt` | 1611 | 11 | scorers, filters, wrappers, importance |
+| `model_selection.mt` | 2444 | 14 | 10 splitters, CV entry points, four search strategies plus Bayesian search, learning curves |
+| `metrics.mt` | 2388 | 0 | 40+ classification, regression and clustering scores, single- and multi-label |
+| `anomaly.mt` | 1802 | 10 | isolation forest, LOF, one-class SVM, robust covariance, histogram, copula, distance |
+| `forecast.mt` | 739 | 2 | exponential smoothing (additive/multiplicative trend and season) and ARIMA |
+| `neighbors.mt` | 382 | 3 | `NearestNeighbors` plus the radius classifier and regressor |
+| `pipeline.mt` | 1535 | 5 | `Pipeline`, `FeatureUnion`, `ColumnTransformer`, caching, `step__param` nesting, feature-name plumbing |
+| `explain.mt` | 1046 | 0 | importance, permutation, SHAP, LIME, partial dependence, decision boundaries |
+| `persistence.mt` | 872 | 0 | versioned, checksummed, code-free text format |
 | `neural.mt` | 1021 | 4 | character tokeniser, causal self-attention with a hand-written backward pass, transformer block, `GPT` |
-| `plot.mt` | 2820 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
-| `lib.mt` | 1133 | 0 | generated facade |
+| `plot.mt` | 2823 | 5 | SVG canvas, scales, the `GG` layer grammar, 21 statistical figures, the HTML `Report` |
+| `cli.mt` | 657 | 0 | the `bhalu` binary: catalogue, selftest, benchmarks |
+| `lib.mt` | 1204 | 0 | generated facade |
 
 `metrics`, `explain` and `persistence` are pure function modules — they have no
 estimator state, so they are not classes. Everything else is an estimator or a
@@ -295,6 +298,13 @@ things with the same wording:
 `Pipeline` uses a deliberately weaker entry check (`pipe_check_X`): dimensions
 and emptiness only, no finiteness. A pipeline whose first step is an imputer
 must be allowed to receive NaN — that is the whole point of the imputer.
+
+`Pipeline.fit` hands its **first** step the caller's object, not the normalised
+matrix it builds for the rest. That asymmetry is deliberate: a
+`ColumnTransformer` at position 0 needs a landlord `DataFrame`'s column names to
+resolve string selectors, and every later step consumes arrays only. Passing the
+matrix to step 0 would silently strip the names and leave the selectors
+unresolvable.
 
 ## Randomness
 

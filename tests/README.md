@@ -1,11 +1,11 @@
-# `tests/` — 22 suites, one per module
+# `tests/` — 23 suites, one per module
 
 Each `test_*.mt` is a standalone Spid3r program with a `fn main()`. A non-zero
 exit code means failure; there is no test framework, no fixtures and no mocking.
 Run them all from the package root:
 
 ```bash
-python tools/run_tests.py            # all 18, about 70 s
+python tools/run_tests.py            # all 23, about 105 s
 python tools/run_tests.py -v         # also echo each program's output
 python tools/run_tests.py reg pipe   # only suites whose name contains a filter
 ```
@@ -63,6 +63,7 @@ pretending the suite is stronger than it is.
 | `test_feat.mt` | `feature.mt` | scorers, `SelectKBest`, `RFE`, `permutation_importance` |
 | `test_ms.mt` | `model_selection.mt` | splitters, `cross_val_score`, `cross_validate`, `learning_curve`, all four search classes |
 | `test_metrics.mt` | `metrics.mt` | 40+ scores against hand-computed values on a tiny labelled set |
+| `test_frame.mt` | `core.mt`, `pipeline.mt` | a landlord `DataFrame` end to end: estimators, name selectors, `feature_names_in_`, importance fallbacks, and a `Pipeline` that derives its output names from the frame |
 | `test_anom.mt` | `anomaly.mt` | 9 detectors: fit, `decision_function`, `predict` (−1/1) |
 | `test_pipe.mt` | `pipeline.mt` | `Pipeline`, `FeatureUnion`, `ColumnTransformer`, nested parameter names, NaN imputation through a pipeline |
 | `test_expl.mt` | `explain.mt` | tree importance, `shap_values`, `lime_explain`, partial dependence |

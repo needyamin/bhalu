@@ -41,6 +41,7 @@ class, one function, or one tight group, and the table it prints is the point.
 | `16_pipeline_explain_persist.mt` | all 5 pipeline objects, every explanation method (impurity, permutation, SHAP, LIME, PDP 1-D and 2-D, ICE, decision boundary) plus the `explain_prediction` dispatcher, and the text model format end to end |
 | `17_numerics_layer.mt` | the arithmetic under the estimators: 9 distances and `mahalanobis`, 5 kernels, the log-domain activations, array/stat helpers, class weights and stratification, input validation, and the solvers (`lstsq_coef`, `ridge_fit`, `coord_descent_fit`, `glm_irls_fit`, the k-means steps) called one at a time |
 | `18_engine_internals.mt` | what the classes call: linkage and eigen-decomposition under clustering, the score functions under `SelectKBest`, the fold builders and Bayesian machinery under the searches, probability alignment in ensembles, isolation-tree paths and COPOD/ECOD tails, the parameter plumbing in `Pipeline`, and the text codec under save/load |
+| `19_frame_pipeline.mt` | a landlord `DataFrame` into a `Pipeline`: string selectors resolve by name, `get_feature_names_out()` derives from the frame, the names label the forest's importances, and a new frame goes through the fitted mapping | when your data arrives as a named table |
 
 ## Reading order
 
@@ -58,7 +59,7 @@ model by hand-derived backpropagation. Read
 [`src/neural.mt`](../src/neural.mt) alongside it — the header explains the
 architecture and why the attention gradient is written out.
 
-`07`–`18` can be read in any order; each one stands alone. `17` and `18` are
+`07`–`19` can be read in any order; each one stands alone. `17` and `18` are
 the reference layer: they assume you already know what a model is for and want
 to know what it is made of.
 

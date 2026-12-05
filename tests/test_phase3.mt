@@ -77,7 +77,12 @@ fn main() {
     let T = ct.transform(X);
     check(T.shape[1] == 7, "mixed string selectors produce the expected width");
     let out_names = ct.get_feature_names_out();
-    check(out_names[0] == "num__x0", "feature names carry the step prefix");
+    check(out_names[0] == "num__age" and out_names[1] == "num__income",
+          "the scaler's names come from the frame's columns, got " + string(out_names));
+    check(out_names[2] == "cat__city_0",
+          "an encoder names its columns after the feature it encoded, got " + string(out_names));
+    check(out_names[6] == "plan__plan_1",
+          "a second encoder follows the same rule, got " + string(out_names));
     // integer selectors still work without names
     let ct2 = make_column_transformer(list(list("a", StandardScaler(), list(0))), "drop");
     ct2.fit(X);

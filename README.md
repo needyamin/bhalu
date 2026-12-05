@@ -1,6 +1,6 @@
 # SPID3R ML
 
-**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 178 classes (151 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 341 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
+**A Scikit-learn-inspired machine learning framework for the Spid3r language** — 178 classes (151 estimators and transformers, plus the bases, splitters, search objects, a from-scratch character-level transformer and an SVG plotting layer), 346 exported functions, a real estimator protocol, and a code-free model format. Built on [`landlord`](../landlord) for the numerics.
 
 ```spid3r
 import "bhalu/lib" as ml;
@@ -138,7 +138,7 @@ let sweep = k_sweep(X, 2, 8, 42);
 | `core` | 6 | validation and the estimator hierarchy |
 | `utils` | 2 | `RandomState`, array helpers, distances, kernels, sampling, CV indices |
 
-178 classes and 395 module-level functions in total; 341 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
+178 classes and 400 module-level functions in total; 346 of those functions are re-exported by `ml/lib`. `spid3r run src/cli.mt catalogue` prints the estimator list.
 
 ## The estimator protocol
 
@@ -267,9 +267,9 @@ Current state: `selftest` reports **33 passed, 0 failed**.
 
 ## Examples
 
-Eighteen runnable scripts. The first six teach the framework; the next twelve
-exist so that every class and every module-level function in the package —
-178 classes and 394 functions — appears in running code at least once.
+Nineteen runnable scripts. The first six teach the framework; the rest walk
+the public surface module by module, so a change that breaks an estimator or a
+documented helper shows up in a script you can run.
 
 | file | shows |
 |---|---|
@@ -291,6 +291,7 @@ exist so that every class and every module-level function in the package —
 | [`examples/16_pipeline_explain_persist.mt`](examples/16_pipeline_explain_persist.mt) | all 5 pipeline objects, every explanation method (permutation, SHAP, LIME, PDP, ICE, decision boundary) plus the `explain_prediction` dispatcher, and the text model format end to end |
 | [`examples/17_numerics_layer.mt`](examples/17_numerics_layer.mt) | the arithmetic under the estimators: 9 distances plus `mahalanobis`, 5 kernels, log-domain activations, array/stat helpers, class weights, stratification, input validation, and the solvers called one at a time |
 | [`examples/18_engine_internals.mt`](examples/18_engine_internals.mt) | what the classes call: linkage and eigen-decomposition, the score functions behind `SelectKBest`, the fold builders and Bayesian machinery, probability alignment in ensembles, isolation-tree paths, COPOD/ECOD tails, `Pipeline` parameter plumbing, and the text codec |
+| [`examples/19_frame_pipeline.mt`](examples/19_frame_pipeline.mt) | a landlord `DataFrame` straight into a `Pipeline`: string selectors resolving by name, output names derived from the frame, those names labelling the forest's importances, and a second frame through the fitted mapping |
 
 ```bash
 spid3r run examples/04_full_workflow.mt
@@ -299,6 +300,7 @@ spid3r run examples/06_plots.mt        # writes html/plots_report.html (18 figur
 spid3r run examples/08_regression_zoo.mt   # the whole regression module in one table
 spid3r run examples/17_numerics_layer.mt   # every distance, kernel and solver, raw
 spid3r run examples/18_engine_internals.mt # the functions the classes call
+spid3r run examples/19_frame_pipeline.mt   # a named table end to end
 ```
 
 `neural.mt` is deliberately outside the estimator catalogue: Spid3r has no autograd, so
@@ -310,12 +312,12 @@ model — see [limitations](documentation/limitations.md#the-transformer-is-toy-
 ## Tests and benchmarks
 
 ```bash
-python tools/run_tests.py           # all 22 suites
+python tools/run_tests.py           # all 23 suites
 python tools/run_tests.py reg pipe  # name filters
 python tools/run_tests.py -v        # verbose
 ```
 
-22 suites, ~110 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
+23 suites, ~105 seconds, all green. They cover the estimator protocol, validation error paths, mathematical identities (SHAP additivity, PCA inverse-transform), bit-identical persistence round-trips for nine model families, a finite-difference gradient check of every parameter in a tiny transformer, 255 structural checks on the generated SVG, and reproducible seeding.
 
 ```bash
 spid3r run benchmarks/run_benchmarks.mt   # Markdown table of fit/predict times
@@ -371,8 +373,8 @@ bhalu/
 │   ├── lib.mt                public facade (generated)
 │   ├── cli.mt                the `bhalu` binary
 │   └── README.md             layer map, module index, conventions
-├── tests/                    22 suites — index in tests/README.md
-├── examples/                 6 runnable scripts — index in examples/README.md
+├── tests/                    23 suites — index in tests/README.md
+├── examples/                 19 runnable scripts — index in examples/README.md
 ├── benchmarks/               runner + committed results — index in benchmarks/README.md
 ├── documentation/
 │   ├── README.md             which document to read when

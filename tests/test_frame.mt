@@ -5,7 +5,7 @@
 // matrix comes from the frame, the names come from the frame, and string
 // selectors resolve against them.
 import "landlord/lib" as ll;
-import { StandardScaler } from "src/preprocessing";
+import { StandardScaler, OneHotEncoder } from "src/preprocessing";
 import { ColumnTransformer, Pipeline } from "src/pipeline";
 import { LinearRegression, RandomForestRegressor } from "src/regression";
 import { feature_importance, permutation_importance } from "src/explain";
@@ -149,6 +149,44 @@ fn main() {
     need(fi3[0]["feature"] == "f0" or fi3[0]["feature"] == "f1" or fi3[0]["feature"] == "f2",
          "anonymous fit keeps default importance names");
     print("NDArray fit -> null names  ok");
+
+    // ---- string selectors survive a Pipeline around them -------------------
+    // The first step needs the column names to resolve `list("age", "income")`,
+    // so the pipeline has to hand it the caller's frame, not the normalised
+    // matrix it builds for the later steps.
+    let df3 = ll.dataframe(map(
+        "age",    list(21.0, 34.0, 45.0, 52.0, 23.0, 61.0),
+        "income", list(1800.0, 3200.0, 4100.0, 5200.0, 1900.0, 6100.0),
+        "bucket", list(0.0, 1.0, 2.0, 0.0, 1.0, 2.0)
+    ));
+    let ct3 = ColumnTransformer(list(
+        map("name", "scale",  "est", StandardScaler(),  "columns", list("age", "income")),
+        map("name", "onehot", "est", OneHotEncoder(),   "columns", list("bucket"))
+    ), "passthrough");
+    let pipe3 = Pipeline(list(
+        map("name", "cols",  "est", ct3),
+        map("name", "model", "est", LinearRegression())
+    ));
+    pipe3.fit(df3, ys);
+    let pred3 = pipe3.predict(df3);
+    need(pred3.shape[0] == 6, "string selectors inside a Pipeline resolve against the frame");
+    print("frame -> Pipeline(ColumnTransformer, string selectors)  ok");
+
+    // ---- the pipeline derives its output names from the frame --------------
+    let names3 = pipe3.get_feature_names_out();
+    need(len(names3) == 5, "one output name per column, got " + string(names3));
+    need(names3[0] == "scale__age" and names3[1] == "scale__income",
+         "a scaler's names are the frame's columns, got " + string(names3));
+    need(names3[2] == "onehot__bucket_0",
+         "an encoder's names are its input feature plus the category, got " + string(names3));
+    print("Pipeline.get_feature_names_out  ok  " + string(names3));
+
+    // a pipeline with no transformer step reports the names it was fitted with
+    let pipe4 = Pipeline(list(map("name", "model", "est", LinearRegression())));
+    pipe4.fit(df, ys);
+    need(pipe4.get_feature_names_out()[0] == "age",
+         "an estimator-only pipeline reports the frame's names");
+    print("estimator-only Pipeline names  ok");
 
     print("done");
 }

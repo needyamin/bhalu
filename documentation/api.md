@@ -4,7 +4,7 @@ Generated from the sources by `tools/gen_docs.py`. Do not edit by hand.
 
 - `ml` version 0.1.0
 - 178 classes (estimators, transformers, splitters, search objects, bases)
-- 395 module-level functions, 341 of them re-exported by `ml/lib`
+- 400 module-level functions, 346 of them re-exported by `ml/lib`
 
 Every class and function lives in one of the modules below. Import the
 module to reach the functions, and import the class by name to construct
@@ -26,7 +26,7 @@ checker can resolve the name in return annotations.
 ## Contents
 
 - [Utilities](#utilities) — random state, array helpers, distances, kernels, sampling, CV indices (2 classes, 73 functions)
-- [Core](#core) — validation and the estimator hierarchy (6 classes, 27 functions)
+- [Core](#core) — validation and the estimator hierarchy (6 classes, 32 functions)
 - [Preprocessing](#preprocessing) — scalers, encoders, imputers, feature construction (24 classes, 4 functions)
 - [Regression](#regression) — continuous-target estimators (30 classes, 6 functions)
 - [Classification](#classification) — discrete-target estimators (27 classes, 4 functions)
@@ -560,7 +560,7 @@ Methods beyond the estimator protocol:
 
 - `_init_tr(kind)`
 - `inverse_transform(X)`
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 
 #### `BaseOutlierDetector`
 
@@ -574,10 +574,40 @@ Methods beyond the estimator protocol:
 ### Functions
 
 ```spid3r
+ml.frame_to_2d(df, who: string)
+```
+
+Numeric feature matrix out of a landlord `DataFrame`, columns in `col_names` order. Non-numeric columns are rejected with a message naming the column, because silently coercing strings to numbers is exactly the kind of bug the caller must not be able to miss. Encode categoricals first.
+
+```spid3r
+ml.feature_names_from(X)
+```
+
+The column names `X` carries, or null when it carries none. A landlord `DataFrame` names its columns; every other accepted input is anonymous, so callers use this to decide whether selectors may be strings.
+
+```spid3r
+ml.note_feature_names(est, X)
+```
+
+Record the column names a fit saw on the estimator itself. Called at the top of every `fit`, so any estimator fitted from a landlord `DataFrame` carries its `col_names` into `feature_names_in_` (and estimators fitted from an anonymous array keep `null`). Keeping the write in one place means the importance helpers can recover names without being told them.
+
+```spid3r
+ml.warm_seed(seed, offset: int)
+```
+
+Seed for a warm_start continuation. Offsetting the seed keeps fresh estimators from duplicating the ones already kept from an earlier fit.
+
+```spid3r
+ml.should_warm_start(est, d: int) -> bool
+```
+
+True when `fit` should extend a previous fit instead of rebuilding it.
+
+```spid3r
 ml.to_2d(X, who: string)
 ```
 
-Convert anything array-like into a 2-D float NDArray. Accepts an NDArray (1-D is promoted to a single column) or a nested list.
+Convert anything array-like into a 2-D float NDArray. Accepts an NDArray (1-D is promoted to a single column), a nested list, or a landlord `DataFrame` (columns become features in `col_names` order).
 
 ```spid3r
 ml.to_1d(y, who: string)
@@ -877,7 +907,7 @@ OneHotEncoder(drop_first: bool = false, handle_unknown: string = "error",
 
 Methods beyond the estimator protocol:
 
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 
 #### `OrdinalEncoder`
 
@@ -965,7 +995,7 @@ PolynomialFeatures(degree: int = 2, interaction_only: bool = false, include_bias
 
 Methods beyond the estimator protocol:
 
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 
 #### `Binarizer`
 
@@ -1083,9 +1113,9 @@ Ridge regression with an unpenalised intercept, solved on the normal equations w
 | `TheilSenRegressor` | `BaseRegressor` | `max_subpopulation=2000, random_state=null, fit_intercept=true` |
 | `QuantileRegressor` | `BaseRegressor` | `quantile=0.5, alpha=0.0, max_iter=200, tol=1.0e-6, fit_intercept=true` |
 | `DecisionTreeRegressor` | `BaseRegressor` | `max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="squared_error", splitter="best", random_state=null, monotonic_cst=null` |
-| `RandomForestRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="squared_error", oob_score=false, random_state=null` |
-| `ExtraTreesRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, random_state=null` |
-| `GradientBoostingRegressor` | `BaseRegressor` | `n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, loss="squared_error", random_state=null` |
+| `RandomForestRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="squared_error", oob_score=false, random_state=null, warm_start=false` |
+| `ExtraTreesRegressor` | `BaseRegressor` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, random_state=null, warm_start=false` |
+| `GradientBoostingRegressor` | `BaseRegressor` | `n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, loss="squared_error", random_state=null, warm_start=false` |
 | `AdaBoostRegressor` | `BaseRegressor` | `n_estimators=50, learning_rate=1.0, max_depth=3, loss="linear", random_state=null` |
 | `HistGradientBoostingRegressor` | `BaseRegressor` | `max_iter=100, learning_rate=0.1, max_depth=null, max_leaf_nodes=31, min_samples_leaf=20, l2_regularization=0.0, max_bins=255, early_stopping=false, validation_fraction=0.1, n_iter_no_change=10, random_state=null` |
 | `KNeighborsRegressor` | `BaseRegressor` | `n_neighbors=5, weights="uniform", metric="euclidean", p=2.0` |
@@ -1246,7 +1276,7 @@ Extends `BaseRegressor`.
 Random forest for regression: bagged CART trees with per-node feature subsampling.
 
 ```spid3r
-RandomForestRegressor(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "squared_error", oob_score: bool = false, random_state = null)
+RandomForestRegressor(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "squared_error", oob_score: bool = false, random_state = null, warm_start: bool = false)
 ```
 
 Methods beyond the estimator protocol:
@@ -1260,7 +1290,7 @@ Extends `BaseRegressor`.
 Extremely randomised trees: random feature *and* random threshold at every node.
 
 ```spid3r
-ExtraTreesRegressor(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, random_state = null)
+ExtraTreesRegressor(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, random_state = null, warm_start: bool = false)
 ```
 
 #### `GradientBoostingRegressor`
@@ -1270,7 +1300,7 @@ Extends `BaseRegressor`.
 Gradient boosting for regression (Friedman's gradient boosting machine).
 
 ```spid3r
-GradientBoostingRegressor(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, loss: string = "squared_error", random_state = null)
+GradientBoostingRegressor(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, loss: string = "squared_error", random_state = null, warm_start: bool = false)
 ```
 
 #### `AdaBoostRegressor`
@@ -1498,9 +1528,9 @@ IRLS for a GLM with log link and Tweedie variance power `p`: Poisson = 1, Gamma 
 | `SGDClassifier` | `BaseClassifier` | `loss="log_loss", penalty="l2", alpha=1.0e-4, eta0=0.01, learning_rate="invscaling", power_t=0.25, max_iter=1000, tol=1.0e-3, shuffle=true, random_state=null, fit_intercept=true, class_weight=null` |
 | `PassiveAggressiveClassifier` | `BaseClassifier` | `C=1.0, max_iter=1000, tol=1.0e-3, shuffle=true, random_state=null, fit_intercept=true, loss="hinge", average=false` |
 | `DecisionTreeClassifier` | `BaseClassifier` | `max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features=null, criterion="gini", splitter="best", class_weight=null, random_state=null` |
-| `RandomForestClassifier` | `BaseClassifier` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="gini", class_weight=null, random_state=null` |
-| `ExtraTreesClassifier` | `BaseClassifier` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, class_weight=null, random_state=null` |
-| `GradientBoostingClassifier` | `BaseClassifier` | `n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, random_state=null` |
+| `RandomForestClassifier` | `BaseClassifier` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=true, criterion="gini", class_weight=null, random_state=null, warm_start=false` |
+| `ExtraTreesClassifier` | `BaseClassifier` | `n_estimators=100, max_depth=null, min_samples_split=2, min_samples_leaf=1, max_features="sqrt", bootstrap=false, class_weight=null, random_state=null, warm_start=false` |
+| `GradientBoostingClassifier` | `BaseClassifier` | `n_estimators=100, learning_rate=0.1, max_depth=3, min_samples_split=2, min_samples_leaf=1, subsample=1.0, max_features=null, random_state=null, warm_start=false` |
 | `AdaBoostClassifier` | `BaseClassifier` | `n_estimators=50, learning_rate=1.0, max_depth=1, algorithm="SAMME", random_state=null` |
 | `HistGradientBoostingClassifier` | `BaseClassifier` | `max_iter=100, learning_rate=0.1, max_depth=null, min_samples_leaf=20, l2_regularization=0.0, max_bins=255, early_stopping=false, validation_fraction=0.1, n_iter_no_change=10, random_state=null` |
 | `KNeighborsClassifier` | `BaseClassifier` | `n_neighbors=5, weights="uniform", metric="euclidean", p=2.0` |
@@ -1592,7 +1622,7 @@ Extends `BaseClassifier`.
 Random forest for classification.
 
 ```spid3r
-RandomForestClassifier(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "gini", class_weight = null, random_state = null)
+RandomForestClassifier(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = true, criterion: string = "gini", class_weight = null, random_state = null, warm_start: bool = false)
 ```
 
 #### `ExtraTreesClassifier`
@@ -1602,7 +1632,7 @@ Extends `BaseClassifier`.
 Extremely randomised tree ensemble for classification.
 
 ```spid3r
-ExtraTreesClassifier(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, class_weight = null, random_state = null)
+ExtraTreesClassifier(n_estimators: int = 100, max_depth = null, min_samples_split: int = 2, min_samples_leaf: int = 1, max_features = "sqrt", bootstrap: bool = false, class_weight = null, random_state = null, warm_start: bool = false)
 ```
 
 #### `GradientBoostingClassifier`
@@ -1612,7 +1642,7 @@ Extends `BaseClassifier`.
 Gradient boosting for classification with multinomial deviance.
 
 ```spid3r
-GradientBoostingClassifier(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, random_state = null)
+GradientBoostingClassifier(n_estimators: int = 100, learning_rate: float = 0.1, max_depth: int = 3, min_samples_split: int = 2, min_samples_leaf: int = 1, subsample: float = 1.0, max_features = null, random_state = null, warm_start: bool = false)
 ```
 
 #### `AdaBoostClassifier`
@@ -2313,8 +2343,8 @@ Small grid search over (p, d, q) by AIC. Returns `map("p", .., "d", .., "q", ..,
 
 | Class | Base | Constructor |
 |---|---|---|
-| `BaggingClassifier` | `BaseClassifier` | `base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null` |
-| `BaggingRegressor` | `BaseRegressor` | `base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null` |
+| `BaggingClassifier` | `BaseClassifier` | `base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null, warm_start=false` |
+| `BaggingRegressor` | `BaseRegressor` | `base=null, n_estimators=10, max_samples=1.0, max_features=1.0, bootstrap=true, bootstrap_features=false, random_state=null, warm_start=false` |
 | `VotingClassifier` | `BaseClassifier` | `estimators=list(), voting="hard", weights=null` |
 | `VotingRegressor` | `BaseRegressor` | `estimators=list(), weights=null` |
 | `StackingClassifier` | `BaseClassifier` | `estimators=list(), final_estimator=null, cv=3, passthrough=false, random_state=null` |
@@ -2333,7 +2363,7 @@ Bootstrap aggregation over arbitrary classifiers.
 ```spid3r
 BaggingClassifier(base = null, n_estimators: int = 10, max_samples = 1.0,
            max_features = 1.0, bootstrap: bool = true,
-           bootstrap_features: bool = false, random_state = null)
+           bootstrap_features: bool = false, random_state = null, warm_start: bool = false)
 ```
 
 #### `BaggingRegressor`
@@ -2345,7 +2375,7 @@ Bootstrap aggregation over arbitrary regressors.
 ```spid3r
 BaggingRegressor(base = null, n_estimators: int = 10, max_samples = 1.0,
            max_features = 1.0, bootstrap: bool = true,
-           bootstrap_features: bool = false, random_state = null)
+           bootstrap_features: bool = false, random_state = null, warm_start: bool = false)
 ```
 
 #### `VotingClassifier`
@@ -3487,7 +3517,7 @@ Specificity = TN / (TN + FP) for the given positive label.
 ml.precision_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0) -> float
 ```
 
-Precision with sklearn-compatible averaging. `average` is "binary", "micro", "macro" or "weighted".
+Precision with sklearn-compatible averaging. `average` is "binary", "micro", "macro", "weighted" or "samples"; the last one needs a 2-D binary indicator matrix (samples x labels).
 
 ```spid3r
 ml.recall_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0) -> float
@@ -3799,7 +3829,7 @@ Reliability data for a probability classifier: bin the predicted probabilities, 
 ml.hamming_loss(y_true, y_pred) -> float
 ```
 
-Fraction of labels that differ. For single-label classification this is `1 - accuracy_score`; it is also the multilabel form (pass label lists, one entry per sample per output, or call it per output like sklearn does).
+Fraction of labels that differ. For single-label classification this is `1 - accuracy_score`; for a 2-D indicator matrix it is the fraction of differing cells over all samples x labels (sklearn's multilabel form).
 
 ```spid3r
 ml.jaccard_score(y_true, y_pred, average: string = "binary", pos_label: float = 1.0, labels = null) -> float
@@ -4117,6 +4147,7 @@ Methods beyond the estimator protocol:
 - `transform_upto(X, upto)`
 - `predict_log_proba(X)`
 - `inverse_transform(X)`
+- `get_feature_names_out(input_features=null)`
 - `describe()`
 - `validate(X=null)`
 - `to_params()`
@@ -4134,7 +4165,7 @@ FeatureUnion(transformers: list, transformer_weights = null)
 Methods beyond the estimator protocol:
 
 - `named_transformers()`
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 - `describe()`
 
 #### `ColumnTransformer`
@@ -4150,7 +4181,7 @@ ColumnTransformer(transformers: list, remainder: string = "drop")
 Methods beyond the estimator protocol:
 
 - `named_transformers()`
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 - `describe()`
 
 #### `LambdaTransformer`
@@ -4181,7 +4212,7 @@ CachedTransformer(transformer, store = null)
 Methods beyond the estimator protocol:
 
 - `inverse_transform(X)`
-- `get_feature_names_out()`
+- `get_feature_names_out(input_features=null)`
 - `cache_info()`
 - `clear_cache()`
 - `describe()`

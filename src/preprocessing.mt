@@ -15,6 +15,27 @@ import "utils" as u;
 import "core" as core;
 import { BaseTransformer } from "core";
 
+/// A category label for use inside a feature name.
+///
+/// `ll.fmt_val` renders floats through a general format, so a category stored
+/// as the code `0.0` would name a column `city_0.0`. Names are labels, not
+/// measurements — integral values lose the trailing `.0`.
+fn cat_label(v) -> string {
+    if type_of(v) == "float" {
+        let f = float(v);
+        let whole = false;
+        try {
+            whole = f == float(int(f));
+        } catch (e) {
+            whole = false;
+        }
+        if whole {
+            return string(int(f));
+        }
+    }
+    return ll.fmt_val(v);
+}
+
 // ===========================================================================
 // 1. SCALING
 // ===========================================================================
@@ -1245,8 +1266,12 @@ public class OneHotEncoder extends BaseTransformer {
         return new NDArray(list(n, total), out, "float");
     }
 
-    public fn get_feature_names_out(self) -> list {
+    public fn get_feature_names_out(self, input_features = null) -> list {
         let out = list();
+        let src = input_features;
+        if src == null {
+            src = self.feature_names_in_;
+        }
         let c = 0;
         while c < len(self.categories_) {
             let cats = self.categories_[c];
@@ -1254,13 +1279,19 @@ public class OneHotEncoder extends BaseTransformer {
             if self._params["drop_first"] and len(cats) > 1 {
                 start = 1;
             }
+            // name the column after the feature it came from when the caller
+            // knows it; `f0` is the positional fallback
+            let prefix = "f" + string(c);
+            if src != null and c < len(src) {
+                prefix = string(src[c]);
+            }
             let t = start;
             while t < len(cats) {
-                out.push("f" + string(c) + "_" + ll.fmt_val(cats[t]));
+                out.push(prefix + "_" + cat_label(cats[t]));
                 t += 1;
             }
             if len(self.infrequent_categories_[c]) > 0 {
-                out.push("f" + string(c) + "_infrequent");
+                out.push(prefix + "_infrequent");
             }
             c += 1;
         }
@@ -2576,8 +2607,12 @@ public class PolynomialFeatures extends BaseTransformer {
         return new NDArray(list(n, k), out, "float");
     }
 
-    public fn get_feature_names_out(self) -> list {
+    public fn get_feature_names_out(self, input_features = null) -> list {
         let out = list();
+        let src = input_features;
+        if src == null {
+            src = self.feature_names_in_;
+        }
         let t = 0;
         while t < len(self.powers_) {
             let pw = self.powers_[t];
@@ -2590,7 +2625,11 @@ public class PolynomialFeatures extends BaseTransformer {
                     if len(name) > 0 {
                         name += " ";
                     }
-                    name += "x" + string(c);
+                    if src != null and c < len(src) {
+                        name += string(src[c]);
+                    } else {
+                        name += "x" + string(c);
+                    }
                     i += 1;
                 }
                 c += 1;

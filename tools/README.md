@@ -1,7 +1,7 @@
 # `tools/` — build and verification scripts
 
 Python 3, standard library only. No install step, no dependencies, no virtualenv.
-All five are run from the package root.
+All six are run from the package root.
 
 | script | writes | run it when |
 |---|---|---|
@@ -24,8 +24,8 @@ python tools/vendor_check.py verify
 ## Why generation instead of hand-writing
 
 Three artefacts would otherwise be maintained by hand and would drift:
-`src/lib.mt` (326 re-exports), `documentation/api.md` (4567 lines)
-and `html/doc.html` (~240 KB). Each generator reads the real sources — class
+`src/lib.mt` (346 re-exports), `documentation/api.md` (~5000 lines)
+and `html/doc.html` (~245 KB). Each generator reads the real sources — class
 declarations, constructor signatures, `///` comments, line counts — so a
 signature change cannot leave a stale document behind.
 
@@ -50,7 +50,7 @@ running the facade first keeps the three outputs describing the same commit.
 ## `run_tests.py`
 
 ```bash
-python tools/run_tests.py              # all 22 suites, about 100 s
+python tools/run_tests.py              # all 23 suites, about 105 s
 python tools/run_tests.py -v           # echo each program's output
 python tools/run_tests.py reg pipe     # substring filters on the suite name
 ```
@@ -75,7 +75,7 @@ It does two things: scans `src/` for `"src/"`-prefixed imports (fast, points at 
 exact file and line), then copies the modules flat into a temp `vendor/bhalu/`
 alongside `vendor/landlord/` and runs a smoke program that fits a model and
 transforms an array. bhalu 0.1.0 shipped 38 such imports across five modules and
-passed all 22 suites while being unimportable; this is the check that catches it.
+passed all 23 suites while being unimportable; this is the check that catches it.
 
 Run it before every publish. A package that fails here will publish successfully
 and then fail on the first `import` a user writes.

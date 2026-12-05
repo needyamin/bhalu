@@ -1978,7 +1978,25 @@ public class BaseTransformer extends BaseEstimator {
     }
 
     /// Names of the output columns; identity by default.
-    public fn get_feature_names_out(self) -> list {
+    ///
+    /// `input_features` is what the caller's data was called. When it is given
+    /// (or when `fit` recorded `feature_names_in_`) and the width is unchanged,
+    /// those names are the answer — that is how a `ColumnTransformer` fed a
+    /// landlord `Frame` hands real column names down to its sub-transformers
+    /// instead of synthesised `x0 …`. A transformer that changes the width must
+    /// override this.
+    public fn get_feature_names_out(self, input_features = null) -> list {
+        let src = input_features;
+        if src == null {
+            try {
+                src = self.feature_names_in_;
+            } catch (e) {
+                src = null;
+            }
+        }
+        if src != null and len(src) == self.n_features_in_ {
+            return u.copy_list_plain(src);
+        }
         let out = list();
         let i = 0;
         while i < self.n_features_in_ {
