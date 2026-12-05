@@ -55,7 +55,8 @@ public fn frame_to_2d(df, who: string) {
             let t = type_of(rows[i][c]);
             if t != "int" and t != "float" {
                 throw who + ": column '" + names[c] + "' is not numeric (got " + t +
-                    "); encode it first (OrdinalEncoder / OneHotEncoder)";
+                    "); features are float-only, so map this column to float codes " +
+                    "before fitting (see 'Categorical text' in README.md)";
             }
             c += 1;
         }

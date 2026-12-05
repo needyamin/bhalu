@@ -6,7 +6,7 @@
 // selectors resolve against them.
 import "landlord/lib" as ll;
 import { StandardScaler, OneHotEncoder } from "src/preprocessing";
-import { ColumnTransformer, Pipeline } from "src/pipeline";
+import { ColumnTransformer, Pipeline, check_steps } from "src/pipeline";
 import { LinearRegression, RandomForestRegressor } from "src/regression";
 import { feature_importance, permutation_importance } from "src/explain";
 import "src/core" as core;
@@ -187,6 +187,39 @@ fn main() {
     need(pipe4.get_feature_names_out()[0] == "age",
          "an estimator-only pipeline reports the frame's names");
     print("estimator-only Pipeline names  ok");
+
+    // ---- a text column names its real remedy -------------------------------
+    // The message must not point at OrdinalEncoder/OneHotEncoder: those take
+    // floats, so a reader who follows that advice loops straight back here.
+    let text_err = "";
+    try {
+        pipe3.fit(ll.dataframe(map(
+            "age",  list(1.0, 2.0, 3.0),
+            "city", list("a", "b", "c")
+        )), list(1.0, 2.0, 3.0));
+    } catch (e) {
+        text_err = string(e);
+    }
+    need(text_err.contains("float codes"),
+         "the text-column error says how to fix it, got: " + text_err);
+    need(not text_err.contains("OneHotEncoder"),
+         "the text-column error does not recommend a float-only encoder, got: " + text_err);
+    print("text-column error is actionable  ok");
+
+    // ---- a pair-style step list fails with a usable message ----------------
+    // sklearn users write [["scale", StandardScaler()], ...]; that must not
+    // surface as "unknown method 'has' on list" from inside check_steps.
+    let pair_err = "";
+    try {
+        check_steps(list(list("scale", StandardScaler())), "Pipeline");
+    } catch (e) {
+        pair_err = string(e);
+    }
+    need(pair_err.contains("must be a map"),
+         "a pair-style step list explains the expected shape, got: " + pair_err);
+    need(not pair_err.contains("unknown method"),
+         "a pair-style step list does not leak an internal error, got: " + pair_err);
+    print("pair-style step list rejected  ok  '" + pair_err + "'");
 
     print("done");
 }

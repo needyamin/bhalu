@@ -178,6 +178,13 @@ public fn check_steps(entries: list, who: string) -> bool {
     let i = 0;
     while i < len(entries) {
         let e = entries[i];
+        // Guard the container type before touching it: a caller who writes
+        // sklearn's `[("scale", StandardScaler()), ...]` pair form would
+        // otherwise hit "unknown method 'has' on list" from deep inside here.
+        if type_of(e) != "map" {
+            throw who + ": step " + string(i) + " must be a map like " +
+                "map(\"name\", \"scale\", \"est\", StandardScaler()), got " + type_of(e);
+        }
         if not e.has("name") {
             throw who + ": every step needs a 'name'";
         }

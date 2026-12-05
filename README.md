@@ -223,6 +223,70 @@ println(string(search.best_params_));   // map{model__alpha: 0.01}
 let pipe = Pipeline(steps, map());   // memory enabled
 ```
 
+### Categorical text
+
+Features are **float-only**: every estimator and transformer takes a numeric
+matrix, so a column holding strings has to become numbers before it is fitted.
+`OrdinalEncoder` and `OneHotEncoder` both consume floats, so they encode a
+column that is *already* numeric — they do not read text. Map the text to codes
+first, then let `OneHotEncoder` treat the codes as categories:
+
+```spid3r
+import "landlord/lib" as ll;
+import "bhalu/lib" as ml;
+import { Pipeline, ColumnTransformer } from "bhalu/pipeline";
+import { StandardScaler, OneHotEncoder } from "bhalu/preprocessing";
+import { Ridge } from "bhalu/regression";
+
+// Text -> float codes. Return the mapping too if you need to score new rows
+// with the same codes; a fresh mapping per call is only safe for fitting.
+fn code_column(vals: list) -> list {
+    let seen = list();
+    let out = list();
+    let i = 0;
+    while i < len(vals) {
+        let v = vals[i];
+        let pos = -1;
+        let k = 0;
+        while k < len(seen) {
+            if seen[k] == v { pos = k; break; }
+            k += 1;
+        }
+        if pos < 0 { seen.push(v); pos = len(seen) - 1; }
+        out.push(float(pos));
+        i += 1;
+    }
+    return out;
+}
+
+fn main() {
+    let df = ll.dataframe(map(
+        "age",    list(25.0, 32.0, 47.0, 51.0, 23.0, 39.0),
+        "income", list(30.0, 45.0, 62.0, 80.0, 28.0, 55.0),
+        "city",   code_column(list("A", "B", "A", "C", "B", "A"))
+    ));
+    let y = ml.from_list(list(120.0, 180.0, 240.0, 300.0, 110.0, 210.0));
+
+    // string selectors resolve against the frame's column names
+    let ct = ColumnTransformer(list(
+        map("name", "num", "est", StandardScaler(), "columns", list("age", "income")),
+        map("name", "cat", "est", OneHotEncoder(), "columns", list("city"))
+    ));
+    let pipe = Pipeline(list(
+        map("name", "ct",    "est", ct),
+        map("name", "ridge", "est", Ridge(0.1))
+    ));
+    pipe.fit(df, y);
+
+    println(string(pipe.get_feature_names_out()));
+    // [num__age, num__income, cat__city_0, cat__city_1, cat__city_2]
+    println(ml.fmt_float(pipe.score(df, y), 4));   // 0.9973
+}
+```
+
+Fitting a frame that still holds text raises a named error rather than
+silently coercing: `Pipeline.fit: column 'city' is not numeric (got string)`.
+
 ## Plotting
 
 `ml/plot` draws the results: 21 statistical figures plus a ggplot-shaped grammar,
